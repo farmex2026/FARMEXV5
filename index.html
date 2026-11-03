@@ -592,6 +592,7 @@ tr.pl-min td{background:rgba(34,227,245,.06)}
 .fx-det{margin:9px 0 2px;border-top:1px solid var(--linea);padding-top:9px}
 .fx-det table{width:100%;font-size:12.5px}
 .fx-det .eyebrow{margin-bottom:6px}
+.adminmain tr.sel td{background:rgba(34,227,245,.09)}
 .mv-item{border:1px solid var(--linea-2);border-radius:var(--r);margin-top:7px}
 .mv-item>summary{list-style:none;cursor:pointer;padding:9px 12px;display:flex;align-items:center;gap:10px}
 .mv-item>summary::-webkit-details-marker{display:none}
@@ -2349,7 +2350,9 @@ function bloqueRanking(CO){
   const Rdia=corte?rankingMes(CO,ym,corte,true):[];
   const movDia=Rdia.reduce((a,x)=>a+x.q,0);
   const soloCombo=S.rkSolo==='combo', soloSuelto=S.rkSolo==='suelto';
-  const lista=R.filter(x=>soloCombo?x.combo:soloSuelto?!x.combo:true);
+  const qb=norm(S.rkBusca||'');
+  const lista=R.filter(x=>(soloCombo?x.combo:soloSuelto?!x.combo:true)
+    &&(!qb||norm(`${x.n} ${x.g}`).includes(qb)));
   const totComb=R.filter(x=>x.combo).reduce((a,x)=>a+x.q,0);
   const totSuel=R.filter(x=>!x.combo).reduce((a,x)=>a+x.q,0);
   const mayor=lista.length?lista[0].q:0;
@@ -2364,6 +2367,8 @@ function bloqueRanking(CO){
         ${fechas.map(f=>`<option value="${f}"${f===corte?' selected':''}>hasta el ${f.slice(8)}/${f.slice(5,7)}</option>`).join('')}
       </select>
       <span class="lb-sep"></span>
+      <input type="search" id="rk-buscar" placeholder="Buscar producto"
+        value="${esc(S.rkBusca||'')}" style="flex:1;min-width:150px">
       <span class="pl-modo">
         <button data-rksolo=""${!S.rkSolo?' class="act"':''}>Todo</button>
         <button data-rksolo="combo"${soloCombo?' class="act"':''}>Solo combos</button>
@@ -2410,7 +2415,22 @@ function bloqueRanking(CO){
         <span class="nom">Sueltos</span><span class="guia"></span><span class="val">${nf(totSuel)}<i>u</i></span></div>
       <div class="totem-total"><span class="nom">Total</span><span class="val">${nf(totComb+totSuel)}<i>u</i></span></div>
     </div>
-    ${!lista.length?`<p class="vacio">No hay productos en ese mes con el filtro elegido.</p>`:
+    ${qb&&lista.length?`<div class="scroll" style="margin-bottom:12px"><table>
+      <thead><tr><th>Producto</th><th class="num">Acumulado</th>
+        ${fechas.map(f=>`<th class="num">${f.slice(8)}/${f.slice(5,7)}</th>`).join('')}</tr></thead>
+      <tbody>${lista.slice(0,20).map(x=>{
+        const serie=fechas.map(f=>{
+          const d=rankingMes(CO,ym,f,true).find(y=>y.n===x.n&&y.g===x.g&&y.combo===x.combo);
+          return d?d.q:0;
+        });
+        return `<tr><td>${esc(x.n)}${x.combo?' <span class="ob-chip min" style="margin-left:6px">combo</span>':''}
+          <small>${esc(x.g)}</small></td>
+          <td class="num"><strong>${nf(x.q)}</strong></td>
+          ${serie.map(v=>`<td class="num" style="color:${v?'var(--tinta)':'var(--tinta-suave)'}">${v?nf(v):'—'}</td>`).join('')}</tr>`;
+      }).join('')}</tbody>
+    </table></div>
+    <p class="sub" style="margin-top:-6px">El acumulado es del mes; cada columna es lo que se movió entre una carga y la anterior.</p>`:''}
+    ${!lista.length?`<p class="vacio">${qb?`No encontré nada con “${esc(S.rkBusca)}”.`:'No hay productos en ese mes con el filtro elegido.'}</p>`:
       RUB.map(([t,rotT,color])=>{
         const lt=lista.filter(x=>(x.t||'')===t);
         if(!lt.length) return '';
@@ -3427,7 +3447,7 @@ async function provVenc(){
   return S.provV;
 }
 const guardarProvV=()=>guardar('tienda:proveedores',S.provV);
-const VERSION='6.4';
+const VERSION='6.6';
 const DIAS_GRACIA=5;    // lo vencido se sigue viendo estos días
 const DIAS_AVISO=30;    // se marca lo que vence dentro de este plazo
 async function vencimientos(){
@@ -4313,6 +4333,51 @@ async function tabYPF(){
   </div>`;
 }
 
+/* ---------- control contra lo que informa YPF ---------- */
+// el Excel de YPF trae un renglón por producto y nivel de precio, con los litros informados
+const MAPA_YPF=[
+  [/409700|NAFTA\s*SUPER/i,'sup'],
+  [/409900|NAFTA\s*INFINIA/i,'inf'],
+  [/401200|DIESEL\s*500/i,'d500'],
+  [/405200|INFINIA\s*DIESEL/i,'ind'],
+];
+function leerVentaYPF(filas,nombreArch){
+  let iCab=-1;
+  for(let i=0;i<Math.min(20,filas.length);i++){
+    const t=(filas[i]||[]).map(x=>norm(x)).join('|');
+    if(t.indexOf('VENTA INFORMADA')>=0){ iCab=i; break; }
+  }
+  if(iCab<0) return {error:`En “${nombreArch}” no encontré la columna “Venta Informada”.`};
+  const cab=(filas[iCab]||[]).map(x=>norm(x));
+  const cD=cab.findIndex(x=>String(x).indexOf('DESCRIPCION')>=0);
+  const cV=cab.findIndex(x=>String(x).indexOf('VENTA INFORMADA')>=0);
+  const cP=cab.findIndex(x=>String(x)==='PRECIO');
+  const porProd={};
+  let total=0, n=0;
+  for(const r of filas.slice(iCab+1)){
+    const d=String(r[cD]??'').trim();
+    const v=Number(r[cV]);
+    if(!d||!isFinite(v)||!v) continue;
+    const k=(MAPA_YPF.find(([re])=>re.test(d))||[,''])[1];
+    if(!k) continue;
+    porProd[k]=(porProd[k]||0)+v;
+    total+=v; n++;
+    if(cP>=0){ const p=Number(r[cP]); if(isFinite(p)&&p) (porProd.__precio=porProd.__precio||{})[k]=p; }
+  }
+  if(!n) return {error:`En “${nombreArch}” no reconocí ningún producto.`};
+  const precios=porProd.__precio||{}; delete porProd.__precio;
+  // la fecha sale del nombre del archivo: 02-11
+  let f='';
+  const m=String(nombreArch).match(/(\d{2})-(\d{2})(?:-(\d{2,4}))?/);
+  if(m){ const a=m[3]?(m[3].length===2?'20'+m[3]:m[3]):hoyISO().slice(0,4);
+         f=`${a}-${m[2]}-${m[1]}`; }
+  return {f,porProd,precios,total,renglones:n,arch:nombreArch};
+}
+async function controlYPF(){
+  if(!S.ctrlYPF) S.ctrlYPF=await leer('playa:control-ypf',{});
+  return S.ctrlYPF;
+}
+
 /* ---------- facturado por turno: el detalle de lo vendido ---------- */
 // el reporte usa dos filas por producto: arriba el código y el detalle, abajo los números.
 // De los números: el 2º es el precio (x1000), el 3º la cantidad (x100) y el anteúltimo el total (x100).
@@ -5107,6 +5172,112 @@ async function leerPlanillas(archivos){
 }
 
 /* --- carga manual --- */
+async function tabControlYPF(){
+  const C=await controlYPF();
+  const hoy=hoyISO();
+  const anio=S.cyAnio||hoy.slice(0,4), mes=S.cyMes||hoy.slice(5,7);
+  const ym=`${anio}-${mes}`;
+  const lista=listaDe('playa');
+  const p=S.cyPrevia;
+
+  // lo que registramos nosotros, día por día, de los cierres de turno
+  const ops=await leer(`ops:playa:${ym}`,{});
+  const mio={};
+  Object.entries(ops).forEach(([d,tt])=>{
+    const f=`${ym}-${d}`;
+    mio[f]=mio[f]||{};
+    Object.values(tt||{}).forEach(t=>{
+      Object.entries((t&&t.prod)||{}).forEach(([k,v])=>{ mio[f][k]=(mio[f][k]||0)+(Number(v)||0); });
+    });
+  });
+
+  const dias=[...new Set([...Object.keys(mio),...Object.keys(C).filter(f=>f.startsWith(ym))])].sort();
+  const sum=o=>lista.reduce((a,x)=>a+(Number((o||{})[x.id])||0),0);
+  let tMio=0,tYPF=0;
+  const filas=dias.map(f=>{
+    const m=mio[f]||null, y=(C[f]||{}).porProd||null;
+    const sm=m?sum(m):0, sy=y?sum(y):0;
+    if(m) tMio+=sm; if(y) tYPF+=sy;
+    const dif=(m&&y)?sm-sy:null;
+    return `<tr${S.cyDia===f?' class="sel"':''}>
+      <td><button class="ver" data-cydia="${f}">${f.slice(8)}/${f.slice(5,7)}</button></td>
+      ${lista.map(x=>{
+        const a=m?Number(m[x.id])||0:null, b=y?Number(y[x.id])||0:null;
+        const d=(a!==null&&b!==null)?a-b:null;
+        return `<td class="num" style="${d!==null&&Math.abs(d)>1?'color:var(--alerta)':''}">${
+          d===null?'—':(d===0?'0':(d>0?'+':'')+nf(d,2))}</td>`;}).join('')}
+      <td class="num">${m?nf(sm,2):'—'}</td>
+      <td class="num">${y?nf(sy,2):'—'}</td>
+      <td class="num"><strong style="color:${dif===null?'var(--tinta-suave)':Math.abs(dif)>1?'var(--alerta)':'var(--ok)'}">${
+        dif===null?'—':(dif>0?'+':'')+nf(dif,2)}</strong></td></tr>`;
+  }).join('');
+
+  const det=S.cyDia?(C[S.cyDia]||{}):null;
+  const detMio=S.cyDia?(mio[S.cyDia]||null):null;
+
+  return `<div class="aviso">Subí el Excel que manda YPF con la <strong>venta informada</strong> de cada día.
+    El nombre del archivo da la fecha: <strong>02-11.xlsx</strong> es el 2 de noviembre. Podés mandar varios juntos.</div>
+  <div class="tarjeta">
+    <h2>Cargar la venta de YPF</h2>
+    <label class="archivo"><strong>Elegir archivos</strong><small>.xlsx · uno por día</small>
+      <input type="file" id="cy-arch" accept=".xlsx,.xls" multiple></label>
+    ${p?(p.error
+      ? `<div class="aviso mal" style="margin-top:11px">${esc(p.error)}</div>`
+      : `<div class="aviso bien" style="margin-top:11px">
+          ${p.lista.map(x=>`<strong>${x.f?x.f.split('-').reverse().join('/'):'sin fecha'}</strong>: ${nf(x.total,2)} L`).join('<br>')}</div>
+        <button class="btn" id="cy-guardar">Guardar</button>`
+      ):''}
+  </div>
+  <div class="filtro">
+    <span class="et">Mes</span>
+    <select id="cy-anio">${[...new Set(Object.keys(C).map(k=>k.slice(0,4)).concat(hoy.slice(0,4)))].sort().reverse()
+      .map(a=>`<option value="${a}"${a===anio?' selected':''}>${a}</option>`).join('')}</select>
+    <select id="cy-mes">${MESES_L.map((n,i)=>{const v=String(i+1).padStart(2,'0');
+      return `<option value="${v}"${v===mes?' selected':''}>${n}</option>`;}).join('')}</select>
+  </div>
+  ${dias.length?`<div class="totem">
+    <div class="totem-cab"><div class="t">Control contra YPF · ${MESES_L[Number(mes)-1]} ${anio}</div>
+      <div class="d">${nf(dias.length)} día${dias.length===1?'':'s'}</div></div>
+    <div class="linea-totem"><span class="chip" style="background:var(--cian)"></span>
+      <span class="nom">Lo que registramos</span><span class="guia"></span><span class="val">${nf(tMio,2)}<i>L</i></span></div>
+    <div class="linea-totem"><span class="chip" style="background:#9D7CFF"></span>
+      <span class="nom">Lo que informa YPF</span><span class="guia"></span><span class="val">${nf(tYPF,2)}<i>L</i></span></div>
+    <div class="totem-total"><span class="nom">Diferencia</span>
+      <span class="val" style="color:${Math.abs(tMio-tYPF)>5?'var(--alerta)':'var(--ok)'}">${
+        (tMio-tYPF>0?'+':'')+nf(tMio-tYPF,2)}<i>L</i></span></div>
+  </div>
+  <div class="tarjeta">
+    <h2>Día por día</h2>
+    <p class="sub">Cada columna de producto es <strong>nuestra venta menos la de YPF</strong>. Tocá un día para ver el detalle.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Día</th>
+        ${lista.map(x=>`<th class="num">${esc(x.nombre.replace('Infinia ','Inf. '))}</th>`).join('')}
+        <th class="num">Nuestro</th><th class="num">YPF</th><th class="num">Dif.</th></tr></thead>
+      <tbody>${filas}</tbody>
+    </table></div>
+  </div>
+  ${S.cyDia?`<div class="tarjeta">
+    <h2>${S.cyDia.split('-').reverse().join('/')}</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Producto</th><th class="num">Nuestro</th><th class="num">YPF</th>
+        <th class="num">Diferencia</th><th class="num">Precio YPF</th></tr></thead>
+      <tbody>${lista.map(x=>{
+        const a=detMio?Number(detMio[x.id])||0:null;
+        const b=det.porProd?Number(det.porProd[x.id])||0:null;
+        const d=(a!==null&&b!==null)?a-b:null;
+        return `<tr><td><span class="chip" style="background:${x.color};display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px"></span>${esc(x.nombre)}</td>
+          <td class="num">${a===null?'—':nf(a,2)}</td>
+          <td class="num">${b===null?'—':nf(b,2)}</td>
+          <td class="num"><strong style="color:${d===null?'var(--tinta-suave)':Math.abs(d)>1?'var(--alerta)':'var(--ok)'}">${
+            d===null?'—':(d>0?'+':'')+nf(d,2)}</strong></td>
+          <td class="num" style="color:var(--tinta-suave)">${(det.precios&&det.precios[x.id])?nf(det.precios[x.id]):'—'}</td></tr>`;
+      }).join('')}</tbody>
+    </table></div>
+    <button class="btn sec chico" id="cy-borrar" style="width:auto;margin-top:11px">Borrar este día</button>
+  </div>`:''}`
+  :`<div class="tarjeta"><p class="vacio">No hay nada cargado en ${MESES_L[Number(mes)-1]} ${anio}.</p></div>`}`;
+}
+
 async function tabManual(){
   const sec=S.cargaSec, cfg=S.cfg, turnos=cfg.turnos[sec];
   if(!turnos.some(t=>t.id===S.cargaTurno)) S.cargaTurno=turnos[0].id;
@@ -5174,7 +5345,7 @@ async function tabCombustible(){
 }
 
 const MENU_ADMIN_BASE=[
-  ['Ventas',[['importar','Importar Excel'],['manual','Carga manual']]],
+  ['Ventas',[['importar','Importar Excel'],['manual','Carga manual'],['controlypf','Control']]],
   ['Combustible',[['combustible','Cierre mensual'],['remitos','Remitos cisterna'],
                   ['cargamedia','Carga media'],['objetivos','Objetivos']]],
   ['Tienda Full',[['tienda','Carga de turno'],['combostienda','Carga de combos'],
@@ -5200,6 +5371,7 @@ async function vistaAdmin(){
   if(!TODAS_TABS().some(t=>t[0]===S.tab)) S.tab=(menuA[0]&&menuA[0][1][0][0])||'importar';
   let c='';
   if(S.tab==='importar')    c=tabImportar();
+  if(S.tab==='controlypf') c=await tabControlYPF();
   if(S.tab==='manual')      c=await tabManual();
   if(S.tab==='cargamedia') c=await tabCargaMedia();
   if(S.tab==='objetivos')   c=await tabObjetivos();
@@ -8122,6 +8294,10 @@ function conectar(){
   if(rkM) rkM.onchange=async()=>{ S.rkMes=rkM.value; S.rkDia=''; await render(); };
   const rkD=q('#rk-dia');
   if(rkD) rkD.onchange=async()=>{ S.rkDia=rkD.value; await render(); };
+  const rkB=q('#rk-buscar');
+  if(rkB) rkB.oninput=()=>{ S.rkBusca=rkB.value; clearTimeout(S.tRk);
+    S.tRk=setTimeout(async()=>{ await render();
+      const i=q('#rk-buscar'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } },280); };
   document.querySelectorAll('#app [data-rksolo]').forEach(b=>b.onclick=async()=>{
     S.rkSolo=b.dataset.rksolo; await render();
   });
@@ -8713,6 +8889,50 @@ function conectar(){
     const ym=S.vtMes||hoyISO().slice(0,7);
     const M=await combosMano(); delete M[ym];
     if(await guardar('tienda:combos-mano',M)){ S.combosMano=M; toast('Vuelve a lo calculado'); await render(); }
+  };
+  const cyA=q('#cy-arch');
+  if(cyA) cyA.onchange=async()=>{
+    const fs=[...(cyA.files||[])]; if(!fs.length) return;
+    cyA.closest('label').querySelector('strong').textContent='Leyendo…';
+    try{
+      const lista=[];
+      for(const f of fs){
+        const r=leerVentaYPF(await filasDeExcel(f),f.name);
+        if(r.error) throw new Error(r.error);
+        lista.push(r);
+      }
+      lista.sort((a,b)=>String(a.f).localeCompare(String(b.f)));
+      S.cyPrevia={lista};
+      const c=lista.find(x=>x.f);
+      if(c){ S.cyAnio=c.f.slice(0,4); S.cyMes=c.f.slice(5,7); }
+    }catch(e){ S.cyPrevia={error:(e&&e.message)||'no se pudo leer'}; }
+    await render();
+  };
+  const cyG=q('#cy-guardar');
+  if(cyG) cyG.onclick=async()=>{
+    const C=await controlYPF();
+    let n=0;
+    S.cyPrevia.lista.forEach(x=>{
+      if(!x.f) return;
+      C[x.f]={porProd:x.porProd,precios:x.precios,total:x.total,ts:Date.now()};
+      n++;
+    });
+    if(await guardar('playa:control-ypf',C)){
+      S.ctrlYPF=C; S.cyPrevia=null;
+      toast(n===1?'Día guardado':`${n} días guardados`); await render();
+    }
+  };
+  const cyAn=q('#cy-anio'), cyMe=q('#cy-mes');
+  if(cyAn) cyAn.onchange=async()=>{ S.cyAnio=cyAn.value; S.cyDia=null; await render(); };
+  if(cyMe) cyMe.onchange=async()=>{ S.cyMes=cyMe.value; S.cyDia=null; await render(); };
+  document.querySelectorAll('#app [data-cydia]').forEach(b=>b.onclick=async()=>{
+    S.cyDia=(S.cyDia===b.dataset.cydia)?null:b.dataset.cydia; await render();
+  });
+  const cyB=q('#cy-borrar');
+  if(cyB) cyB.onclick=async()=>{
+    if(!confirm(`¿Borrar lo informado por YPF del ${S.cyDia.split('-').reverse().join('/')}?`)) return;
+    const C=await controlYPF(); delete C[S.cyDia];
+    if(await guardar('playa:control-ypf',C)){ S.ctrlYPF=C; S.cyDia=null; toast('Borrado'); await render(); }
   };
   const cmA=q('#cm-arch');
   if(cmA) cmA.onchange=async()=>{
