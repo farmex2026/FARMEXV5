@@ -587,6 +587,57 @@ tr.pl-min td{background:rgba(34,227,245,.06)}
 .lt-media{display:block;font-size:10.5px;font-style:normal;font-weight:400;
   color:var(--tinta-suave);letter-spacing:.02em;margin-top:1px;opacity:.85}
 .linea-totem .nom{line-height:1.2}
+/* --- Copa Elaion --- */
+.copa-chips{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:12px}
+.copa-chip{display:inline-flex;align-items:center;gap:7px;background:var(--petroleo-2);
+  border:1px solid var(--linea);border-radius:999px;padding:4px 5px 4px 12px;font-size:12.5px}
+.copa-chip b{font-weight:600}
+.copa-chip small{color:var(--tinta-suave);font-size:11px}
+.copa-chip .x{background:none;border:0;color:var(--tinta-suave);font-size:16px;line-height:1;
+  padding:1px 6px;border-radius:50%;cursor:pointer}
+.copa-chip .x:hover{color:var(--alerta);background:rgba(255,107,133,.12)}
+.btn.copa-mini{padding:4px 10px;font-size:12px}
+.copa-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:9px;margin-top:11px}
+.copa-tile{background:var(--petroleo-2);border:1px solid var(--linea);border-radius:var(--r);padding:10px 12px}
+.copa-tile b{display:block;font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums;
+  font-size:22px;font-weight:600;line-height:1.1}
+.copa-tile b i{font-style:normal;font-size:11px;color:var(--tinta-suave);margin-left:3px}
+.copa-tile small{display:block;font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--tinta-suave);margin-top:4px}
+.copa-tile.fuerte{border-color:var(--cian)}
+.copa-tile.fuerte b{color:var(--cian-suave)}
+.copa-pie{font-size:12.5px;color:var(--tinta-suave);margin:11px 0 0;line-height:1.55}
+.copa-pos{font-family:'Barlow Condensed',sans-serif;font-size:19px;font-weight:700;color:var(--tinta-suave);width:34px}
+.copa-pos.p1{color:#E8BE52}.copa-pos.p2{color:#A9B3C1}.copa-pos.p3{color:#C98B55}
+.copa-leg{display:block;font-size:10.5px;color:var(--tinta-suave)}
+.copa-barra-c{width:90px;min-width:70px}
+.copa-barra{display:block;height:5px;border-radius:3px;background:var(--cian);min-width:3px}
+.copa-tabla th:nth-child(2),.copa-tabla td:nth-child(2){text-align:left}
+.copa-fila{cursor:pointer}
+.copa-fila:hover td{background:rgba(34,227,245,.07)}
+.copa-tabla tr.sel td{background:rgba(34,227,245,.13)}
+.copa-total td{border-top:1px solid var(--linea);font-weight:600;color:var(--cian-suave)}
+.copa-podio{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;align-items:end;margin:12px 0 14px}
+.copa-lugar{background:var(--petroleo-2);border:1px solid var(--linea);border-top-width:3px;
+  border-radius:var(--r);padding:11px 9px;text-align:center}
+.copa-lugar.l1{border-top-color:#E8BE52;padding-top:18px;padding-bottom:18px}
+.copa-lugar.l2{border-top-color:#A9B3C1}
+.copa-lugar.l3{border-top-color:#C98B55}
+.copa-lugar .pu{font-family:'Barlow Condensed',sans-serif;font-size:12px;letter-spacing:.12em;color:var(--tinta-suave)}
+.copa-lugar.l1 .pu{color:#E8BE52}
+.copa-lugar .nm{font-family:'Barlow Condensed',sans-serif;text-transform:uppercase;font-weight:700;
+  font-size:clamp(14px,3.2vw,19px);line-height:1.15;margin:3px 0 5px}
+.copa-lugar .va{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums;
+  font-size:clamp(17px,4vw,26px);font-weight:600;color:var(--cian-suave)}
+.copa-lugar .va i{font-style:normal;font-size:11px;color:var(--tinta-suave);margin-left:2px}
+.copa-lugar .sb{font-size:11px;color:var(--tinta-suave);margin-top:3px}
+.copa-dos{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:10px}
+.copa-col h3{font-family:'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.08em;
+  font-size:13px;color:var(--cian);margin:0 0 5px}
+input.cp-lit{width:86px;text-align:right}
+@media(max-width:640px){.copa-dos{grid-template-columns:1fr}
+  .copa-podio{grid-template-columns:1fr}.copa-lugar.l1{order:-1}
+  .copa-barra-c{display:none}}
 .totem-nota{padding:5px 15px 11px;font-size:11.5px;color:var(--tinta-suave);text-align:right;
   letter-spacing:.03em}
 .fx-det{margin:9px 0 2px;border-top:1px solid var(--linea);padding-top:9px}
@@ -1878,6 +1929,7 @@ async function vistaSector(sec){
   // para volver a mostrarla, agregar el sector a esta condición
   if(false) subs.push(['objetivos','Objetivos']);
   if(sec==='playa'||sec==='tienda') subs.push(['objypf','Objetivos +YPF']);
+  if(sec==='playa') subs.push(['copa','Copa Elaion']);
   if(sec==='tienda') subs.push(['vencimientos','Vencimientos'],['admtienda','Admin']);
   if(sec==='boxes'){ subs.length=0; subs.push(['servicios','Servicios'],['comparativo','Comparativo'],
     ['objetivos','Objetivos'],['presupuesto','Presupuesto'],['control','Control']); }
@@ -1888,6 +1940,7 @@ async function vistaSector(sec){
     :S.sub==='comparativo'?(sec==='boxes'?await vistaCmpBoxes():await vistaComparativo(sec))
     :S.sub==='objetivos'?(sec==='tienda'?await vistaObjTienda():sec==='boxes'?await vistaObjBoxes():await vistaObjetivos(sec))
     :S.sub==='objypf'?await vistaObjYPF(sec)
+    :S.sub==='copa'?await vistaCopa()
     :S.sub==='vencimientos'?await vistaVencimientos()
     :S.sub==='admtienda'?await vistaAdmTienda()
     :S.sub==='presupuesto'?await vistaPresupuesto()
@@ -3447,7 +3500,7 @@ async function provVenc(){
   return S.provV;
 }
 const guardarProvV=()=>guardar('tienda:proveedores',S.provV);
-const VERSION='6.6';
+const VERSION='6.7';
 const DIAS_GRACIA=5;    // lo vencido se sigue viendo estos días
 const DIAS_AVISO=30;    // se marca lo que vence dentro de este plazo
 async function vencimientos(){
@@ -4376,6 +4429,310 @@ function leerVentaYPF(filas,nombreArch){
 async function controlYPF(){
   if(!S.ctrlYPF) S.ctrlYPF=await leer('playa:control-ypf',{});
   return S.ctrlYPF;
+}
+
+/* ---------- Copa Elaion: la competencia de lubricante de la playa ---------- */
+// Un Excel por operario (Ventas Analítica por Rubro, de DEBO). Al ranking suma SOLO Elaion.
+async function copa(){
+  if(!S.copa) S.copa=await leer('copa:elaion',{});
+  const C=S.copa;
+  C.ops=C.ops||{}; C.lit=C.lit||{}; C.fuera=C.fuera||{};
+  return C;
+}
+const esElaion=d=>String(d||'').toUpperCase().includes('ELAION');
+const claveProd=d=>String(d||'').toUpperCase().replace(/\s+/g,' ').trim();
+const llaveFuera=(id,det)=>id+'|'+claveProd(det);
+const nomLindo=s=>String(s||'').toLowerCase().replace(/\s+/g,' ').trim()
+  .replace(/(^|[\s'-])([a-záéíóúñü])/g,(_,a,b)=>a+b.toUpperCase());
+const copaISO=s=>{ const m=String(s||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+  if(!m) return ''; const a=m[3].length===2?'20'+m[3]:m[3];
+  return `${a}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`; };
+const copaDMY=f=>f?f.slice(8)+'/'+f.slice(5,7):'';
+
+// litros de cada envase, deducidos del nombre: 12/1 es 1 litro, 4/4 son 4, 20 L son 20
+function litrosEnvase(det){
+  const s=String(det||'').toUpperCase().replace(/,/g,'.');
+  let m,v=null;
+  if(m=s.match(/X\s*(\d+(?:\.\d+)?)\s*(?:CC|ML)/)) v=parseFloat(m[1])/1000;
+  else if(m=s.match(/(\d+)\s*\/\s*(\d+(?:\.\d+)?)\s*(?:CC|ML)/)) v=parseFloat(m[2])/1000;
+  else if(m=s.match(/X\s*(\d+(?:\.\d+)?)\s*(?:LTS|LT|L)\b/)) v=parseFloat(m[1]);
+  else if(m=s.match(/(\d+)\s*\/\s*(\d+(?:\.\d+)?)/)){ v=parseFloat(m[2]); if(v>25) v=v/1000; }
+  else if(m=s.match(/(\d+(?:\.\d+)?)\s*(?:LITROS|LTS|LT|L)\b/)) v=parseFloat(m[1]);
+  else if(m=s.match(/\bT\s*(\d+)\b/)) v=parseFloat(m[1]);
+  else if(m=s.match(/\bBI?\s*(\d+)\b/)) v=parseFloat(m[1]);
+  return (v&&isFinite(v)&&v>0&&v<=1200)?v:null;
+}
+const litrosDe=(det,C)=>{ const k=claveProd(det);
+  return (C&&C.lit&&C.lit[k]!=null)?Number(C.lit[k]):litrosEnvase(det); };
+
+// lee el Excel de DEBO: quién es el operario, qué período y los renglones de venta
+function leerCopa(filas,nombreArch){
+  const t=v=>v==null?'':String(v).trim();
+  let id='',nombre='',desde='',hasta='';
+  for(let i=0;i<Math.min(filas.length,20);i++){
+    const f=filas[i]||[], a=t(f[0]).toUpperCase();
+    if(a.startsWith('OPERARIO')){
+      const crudo=t(f[1]).replace(/^DESDE:?/i,'').trim();
+      const m=crudo.match(/^(\d+)\s*-\s*(.*)$/);
+      if(m){ id=m[1]; nombre=m[2].trim(); } else nombre=crudo;
+    }
+    if(a.startsWith('FECHA')){ desde=copaISO(t(f[1])); hasta=copaISO(t(f[2]))||desde; }
+  }
+  let h=-1;
+  for(let i=0;i<filas.length;i++){
+    const f=(filas[i]||[]).map(c=>t(c).toUpperCase());
+    if(f.includes('CANTIDAD')&&f.includes('DETALLE')){ h=i; break; }
+  }
+  if(h<0) return {error:`${nombreArch}: no encontré la fila de encabezado con Detalle y Cantidad`};
+  const enc=(filas[h]||[]).map(c=>t(c).toUpperCase());
+  const cDet=enc.indexOf('DETALLE'), cCant=enc.indexOf('CANTIDAD'),
+        cTot=enc.indexOf('TOTAL'), cCod=enc.indexOf('PRODUCTO');
+  const items=[];
+  for(let i=h+1;i<filas.length;i++){
+    const f=filas[i]||[], det=t(f[cDet]);
+    if(!det||/^TOTAL\b/i.test(det)) continue;      // TOTAL ITEM / LEVEL5 / GENERAL
+    const cant=numero(f[cCant]);
+    if(!cant) continue;                            // títulos de rubro, sin cantidad
+    items.push({cod:t(f[cCod]),det,cant,total:numero(f[cTot])});
+  }
+  if(!items.length) return {error:`${nombreArch}: no encontré renglones de venta`};
+  // el nombre del archivo manda para el nombre de pila: en DEBO suele venir con errores
+  const base=String(nombreArch||'').replace(/\.[^.]+$/,'');
+  const m2=base.match(/^(\d+)\s*[-_ ]\s*(.+)$/);
+  if(m2){ id=id||m2[1]; nombre=nomLindo(m2[2]+' '+nombre.split(/\s+/).slice(1).join(' ')); }
+  else nombre=nomLindo(nombre);
+  return {id:id||base,nombre:nombre.trim()||base,desde,hasta,arch:nombreArch,items,ts:Date.now()};
+}
+
+function resumenCopa(op,C){
+  const r={litros:0,unidades:0,pesos:0,otrosU:0,otrosP:0,fueraU:0,fueraP:0,
+           elaion:[],otros:[],sacados:[],alertas:[],dudosos:0};
+  (op.items||[]).forEach(it=>{
+    const uni=litrosDe(it.det,C), lit=uni==null?null:uni*it.cant;
+    const fila={det:it.det,cant:it.cant,total:it.total,uni,lit};
+    if(!esElaion(it.det)){ r.otrosU+=it.cant; r.otrosP+=it.total; r.otros.push(fila); return; }
+    if(C.fuera[llaveFuera(op.id,it.det)]){ r.fueraU+=it.cant; r.fueraP+=it.total; r.sacados.push(fila); return; }
+    r.unidades+=it.cant; r.pesos+=it.total;
+    if(lit==null) r.dudosos+=it.cant; else r.litros+=lit;
+    if(uni!=null&&uni>=4) r.alertas.push(fila);    // 4 litros para arriba: puede ser de boxes
+    r.elaion.push(fila);
+  });
+  return r;
+}
+const rankingCopa=C=>Object.keys(C.ops).map(k=>({k,op:C.ops[k],r:resumenCopa(C.ops[k],C)}))
+  .sort((a,b)=>b.r.litros-a.r.litros||b.r.unidades-a.r.unidades);
+
+function periodoCopa(C){
+  const ds=[],hs=[];
+  Object.values(C.ops).forEach(o=>{ if(o.desde)ds.push(o.desde); if(o.hasta||o.desde)hs.push(o.hasta||o.desde); });
+  if(!ds.length) return null;
+  const desde=ds.sort()[0], hasta=hs.sort().slice(-1)[0];
+  const dias=Math.max(1,Math.round((new Date(hasta+'T00:00')-new Date(desde+'T00:00'))/86400000)+1);
+  const ym=desde.slice(0,7), delMes=diasDelMes(ym);
+  return {desde,hasta,dias,ym,delMes};
+}
+
+// litros por día y a dónde llegamos si sigue este ritmo
+function proyeccionCopa(litros,pesos,P){
+  if(!P) return null;
+  const porDia=litros/P.dias, platDia=pesos/P.dias;
+  return {porDia,platDia,litros:porDia*P.delMes,pesos:platDia*P.delMes,
+          precio:litros>0?pesos/litros:0,dias:P.dias,delMes:P.delMes};
+}
+
+/* detalle por producto: unidades, litros, plata y precio por litro */
+function productosCopa(C){
+  const P={};
+  Object.values(C.ops).forEach(op=>{
+    (op.items||[]).forEach(it=>{
+      if(!esElaion(it.det)) return;
+      if(C.fuera[llaveFuera(op.id,it.det)]) return;
+      const k=claveProd(it.det), uni=litrosDe(it.det,C);
+      P[k]=P[k]||{det:it.det,uni,cant:0,lit:0,total:0,sinLit:false};
+      P[k].cant+=it.cant; P[k].total+=it.total;
+      if(uni==null) P[k].sinLit=true; else P[k].lit+=uni*it.cant;
+    });
+  });
+  return Object.values(P).sort((a,b)=>b.lit-a.lit||b.cant-a.cant);
+}
+
+/* ---------- Copa Elaion · Administración → Ventas ---------- */
+async function tabCopa(){
+  const C=await copa(), R=rankingCopa(C), P=periodoCopa(C), prev=S.copaPrevia;
+  let tl=0,tu=0,tp=0,ou=0,op_=0; const alertas=[];
+  R.forEach(x=>{ tl+=x.r.litros; tu+=x.r.unidades; tp+=x.r.pesos; ou+=x.r.otrosU; op_+=x.r.otrosP;
+    x.r.alertas.forEach(a=>alertas.push({op:x.op,a})); });
+  const py=proyeccionCopa(tl,tp,P);
+  const prods=productosCopa(C);
+
+  // productos Elaion a los que no les pude sacar los litros
+  const sinLit={};
+  Object.values(C.ops).forEach(o=>(o.items||[]).forEach(it=>{
+    if(!esElaion(it.det)||litrosDe(it.det,C)!=null) return;
+    const k=claveProd(it.det); sinLit[k]=sinLit[k]||{det:it.det,cant:0}; sinLit[k].cant+=it.cant; }));
+  const ksSin=Object.keys(sinLit);
+
+  return `<div class="aviso">Un Excel por playero: el reporte <strong>Ventas Analítica por Rubro</strong> de DEBO,
+    filtrado por operario. Si el archivo se llama <strong>109-Cristian.xlsx</strong> uso ese nombre de pila.
+    Al ranking suma <strong>solo lo que dice ELAION</strong>; el resto queda en la ficha de cada uno como otras ventas.
+    Volver a subir el mismo operario <strong>reemplaza</strong> lo anterior, no lo suma.</div>
+
+  <div class="tarjeta">
+    <h2>Cargar los reportes</h2>
+    <label class="archivo"><strong>Elegir archivos</strong><small>.xlsx · uno por operario, podés mandar varios juntos</small>
+      <input type="file" id="cp-arch" accept=".xlsx,.xls" multiple></label>
+    ${prev?(prev.error
+      ? `<div class="aviso mal" style="margin-top:11px">${esc(prev.error)}</div>`
+      : `<div class="aviso bien" style="margin-top:11px">${prev.lista.map(x=>{
+          const rr=resumenCopa(x,C);
+          return `<strong>${esc(x.nombre)}</strong> (legajo ${esc(x.id)}): ${nf(rr.unidades)} u de Elaion · ${nf(rr.litros,1)} L`;
+        }).join('<br>')}</div>
+        <button class="btn" id="cp-guardar">Guardar ${prev.lista.length===1?'el reporte':'los '+prev.lista.length+' reportes'}</button>`
+      ):''}
+    ${R.length?`<div class="copa-chips">${R.map(x=>
+      `<span class="copa-chip"><b>${esc(x.op.nombre)}</b><small>${esc(x.op.arch||('legajo '+x.op.id))}</small>
+        <button class="x" data-cpdel="${esc(x.k)}" title="Sacar a ${esc(x.op.nombre)}">×</button></span>`).join('')}
+      <button class="btn sec" id="cp-limpiar">Borrar todo</button></div>`:''}
+  </div>
+
+  ${alertas.length?`<div class="tarjeta">
+    <h2>Revisar: envases de 4 litros o más</h2>
+    <p class="sub">Los bidones grandes suelen salir de boxes, no de playa. Fijate cada uno y sacalo si no le corresponde al playero.</p>
+    <div class="scroll"><table><thead><tr><th>Playero</th><th>Producto</th><th class="num">Unidades</th>
+      <th class="num">Litros</th><th></th></tr></thead><tbody>
+      ${alertas.map(({op,a})=>`<tr>
+        <td>${esc(op.nombre)}</td><td>${esc(a.det)}</td>
+        <td class="num">${nf(a.cant)}</td><td class="num">${nf(a.lit,1)} L</td>
+        <td><button class="btn sec copa-mini" data-cpfuera="${esc(llaveFuera(op.id,a.det))}">No cuenta</button></td>
+      </tr>`).join('')}
+    </tbody></table></div></div>`:''}
+
+  ${R.some(x=>x.r.sacados.length)?`<div class="tarjeta">
+    <h2>Sacados del ranking</h2>
+    <div class="scroll"><table><thead><tr><th>Playero</th><th>Producto</th><th class="num">Unidades</th>
+      <th class="num">Plata</th><th></th></tr></thead><tbody>
+      ${R.flatMap(x=>x.r.sacados.map(s=>`<tr>
+        <td>${esc(x.op.nombre)}</td><td>${esc(s.det)}</td><td class="num">${nf(s.cant)}</td>
+        <td class="num">$ ${nf(s.total)}</td>
+        <td><button class="btn sec copa-mini" data-cpdentro="${esc(llaveFuera(x.op.id,s.det))}">Volver a contar</button></td>
+      </tr>`)).join('')}
+    </tbody></table></div></div>`:''}
+
+  ${R.length?`<div class="tarjeta">
+    <h2>Cómo venimos</h2>
+    <p class="sub">${P?`Del ${copaDMY(P.desde)} al ${copaDMY(P.hasta)} · ${P.dias} ${P.dias===1?'día':'días'} de ${nombreMes(P.ym)}`:''}</p>
+    <div class="copa-tiles">
+      ${copaTile(nf(tl,1),'L','Litros Elaion',true)}
+      ${copaTile(nf(tu),'u','Unidades Elaion')}
+      ${copaTile('$ '+nf(tp),'','Facturado Elaion')}
+      ${copaTile(py?'$ '+nf(py.precio):'—','/L','Precio por litro')}
+      ${copaTile(py?nf(py.porDia,1):'—','L/día','Ritmo de venta')}
+      ${copaTile(py?nf(py.litros,0):'—','L','Proyección del mes',true)}
+    </div>
+    ${py?`<p class="copa-pie">Si siguen a este ritmo, el mes cierra en <strong>${nf(py.litros,0)} litros</strong>
+      y <strong>$ ${nf(py.pesos,0)}</strong> de Elaion en playa
+      (${nf(py.porDia,1)} L y $ ${nf(py.platDia,0)} por día, sobre ${P.delMes} días).
+      ${ou?`Aparte vendieron ${nf(ou)} unidades de otras marcas por $ ${nf(op_)}, que no entran en la copa.`:''}</p>`:''}
+  </div>`:''}
+
+  ${prods.length?`<div class="tarjeta">
+    <h2>Detalle por producto</h2>
+    <p class="sub">Qué se está vendiendo y a cuánto sale el litro de cada uno.</p>
+    <div class="scroll"><table><thead><tr><th>Producto</th><th class="num">Envase</th><th class="num">Unidades</th>
+      <th class="num">Litros</th><th class="num">Plata</th><th class="num">$ por litro</th></tr></thead><tbody>
+      ${prods.map(p=>`<tr>
+        <td>${esc(p.det)}</td>
+        <td class="num">${p.uni==null?'—':nf(p.uni,p.uni<1?2:0)+' L'}</td>
+        <td class="num">${nf(p.cant)}</td>
+        <td class="num">${p.lit?nf(p.lit,1):'—'}</td>
+        <td class="num">$ ${nf(p.total)}</td>
+        <td class="num">${p.lit?'$ '+nf(p.total/p.lit):'—'}</td></tr>`).join('')}
+      <tr class="copa-total"><td>Total</td><td></td><td class="num">${nf(tu)}</td>
+        <td class="num">${nf(tl,1)}</td><td class="num">$ ${nf(tp)}</td>
+        <td class="num">${tl?'$ '+nf(tp/tl):'—'}</td></tr>
+    </tbody></table></div></div>`:''}
+
+  ${ksSin.length?`<div class="tarjeta">
+    <h2>Productos sin litraje</h2>
+    <p class="sub">De estos no pude deducir los litros del nombre. Cargalos a mano una vez y quedan guardados.</p>
+    <div class="scroll"><table><thead><tr><th>Producto</th><th class="num">Unidades</th>
+      <th class="num">Litros por envase</th></tr></thead><tbody>
+      ${ksSin.map(k=>`<tr><td>${esc(sinLit[k].det)}</td><td class="num">${nf(sinLit[k].cant)}</td>
+        <td class="num"><input type="number" step="0.1" min="0" inputmode="decimal" class="cp-lit"
+          data-cplit="${esc(k)}" placeholder="litros"></td></tr>`).join('')}
+    </tbody></table></div></div>`:''}
+
+  ${R.length?`<div class="tarjeta"><h2>Ranking</h2>${tablaCopa(R,C)}</div>`:''}`;
+}
+const copaTile=(v,u,t,d)=>`<div class="copa-tile${d?' fuerte':''}">
+  <b>${v}${u?`<i>${u}</i>`:''}</b><small>${t}</small></div>`;
+
+function tablaCopa(R,C,conFicha){
+  const tope=Math.max(1,R[0]?R[0].r.litros:1);
+  return `<div class="scroll"><table class="copa-tabla"><thead><tr>
+      <th>#</th><th>Playero</th><th class="num">Litros</th><th class="num">Unidades</th>
+      <th class="num">Plata</th><th></th></tr></thead><tbody>
+    ${R.map((x,i)=>`<tr class="${S.copaSel===x.k?'sel ':''}${conFicha?'copa-fila':''}"${conFicha?` data-copasel="${esc(x.k)}"`:''}>
+      <td class="copa-pos p${i+1}">${i+1}</td>
+      <td><strong>${esc(x.op.nombre)}</strong><small class="copa-leg">legajo ${esc(x.op.id)}</small></td>
+      <td class="num"><strong style="color:var(--cian-suave)">${nf(x.r.litros,1)}</strong>${x.r.dudosos?' <span title="hay unidades sin litraje">?</span>':''}</td>
+      <td class="num">${nf(x.r.unidades)}</td>
+      <td class="num">$ ${nf(x.r.pesos)}</td>
+      <td class="copa-barra-c"><span class="copa-barra" style="width:${Math.max(3,Math.round(x.r.litros/tope*100))}%"></span></td>
+    </tr>`).join('')}
+  </tbody></table></div>`;
+}
+
+/* ---------- Copa Elaion · lo que ven los chicos en Playa ---------- */
+async function vistaCopa(){
+  const C=await copa(), R=rankingCopa(C), P=periodoCopa(C);
+  if(!R.length) return `<div class="envoltorio"><div class="tarjeta">
+    <h2>Copa Elaion</h2><p class="sub">Todavía no hay reportes cargados.
+    Se cargan en Administración → Ventas → Copa Elaion.</p></div></div>`;
+  let tl=0; R.forEach(x=>tl+=x.r.litros);
+  const py=proyeccionCopa(tl,R.reduce((a,x)=>a+x.r.pesos,0),P);
+  const sel=R.find(x=>x.k===S.copaSel);
+  const podio=[1,0,2].map(i=>{ const x=R[i]; if(!x) return '';
+    return `<div class="copa-lugar l${i+1}"><div class="pu">${i+1}º</div>
+      <div class="nm">${esc(x.op.nombre)}</div>
+      <div class="va">${nf(x.r.litros,1)}<i>L</i></div>
+      <div class="sb">${nf(x.r.unidades)} u · $ ${nf(x.r.pesos)}</div></div>`;}).join('');
+
+  return `<div class="envoltorio">
+    <div class="tarjeta">
+      <h2>Copa Elaion</h2>
+      <p class="sub">Gana el que más <strong>litros de Elaion</strong> vende.
+        ${P?`Del ${copaDMY(P.desde)} al ${copaDMY(P.hasta)} · ${nombreMes(P.ym)}`:''}
+        ${py?` · entre todos van ${nf(tl,1)} L, a ${nf(py.porDia,1)} L por día.`:''}</p>
+      <div class="copa-podio">${podio}</div>
+      ${tablaCopa(R,C,true)}
+      <p class="copa-pie">Tocá tu nombre para ver el detalle de lo que vendiste.</p>
+    </div>
+    ${sel?fichaCopa(sel):''}
+  </div>`;
+}
+
+function fichaCopa(x){
+  const r=x.r;
+  const lista=(tit,arr,conLit,tu,tp,tlit,nota)=>`<div class="copa-col">
+    <h3>${tit}</h3>${nota?`<p class="sub">${nota}</p>`:''}
+    ${arr.length?`<div class="scroll"><table><tbody>
+      ${arr.map(it=>`<tr><td>${esc(it.det)}</td><td class="num">${nf(it.cant)} u</td>
+        ${conLit?`<td class="num">${it.lit==null?'—':nf(it.lit,1)+' L'}</td>`:''}
+        <td class="num">$ ${nf(it.total)}</td></tr>`).join('')}
+      <tr class="copa-total"><td>Total</td><td class="num">${nf(tu)} u</td>
+        ${conLit?`<td class="num">${nf(tlit,1)} L</td>`:''}<td class="num">$ ${nf(tp)}</td></tr>
+    </tbody></table></div>`:`<p class="sub">Sin ventas.</p>`}</div>`;
+  return `<div class="tarjeta">
+    <h2>${esc(x.op.nombre)}</h2>
+    <p class="sub">Legajo ${esc(x.op.id)} · ${copaDMY(x.op.desde)}${x.op.hasta&&x.op.hasta!==x.op.desde?' al '+copaDMY(x.op.hasta):''}</p>
+    <div class="copa-dos">
+      ${lista('Elaion · cuenta para la copa',r.elaion,true,r.unidades,r.pesos,r.litros)}
+      ${lista('Otras ventas · no suman',r.otros,false,r.otrosU,r.otrosP,0,
+        'Lubricantes de otras marcas, refrigerantes, grasas y aditivos.')}
+    </div>
+    ${r.sacados.length?`<p class="copa-pie">Hay ${nf(r.fueraU)} unidades de Elaion sacadas del ranking por ser venta de boxes.</p>`:''}
+  </div>`;
 }
 
 /* ---------- facturado por turno: el detalle de lo vendido ---------- */
@@ -5345,7 +5702,8 @@ async function tabCombustible(){
 }
 
 const MENU_ADMIN_BASE=[
-  ['Ventas',[['importar','Importar Excel'],['manual','Carga manual'],['controlypf','Control']]],
+  ['Ventas',[['importar','Importar Excel'],['manual','Carga manual'],['controlypf','Control'],
+             ['copa','Copa Elaion']]],
   ['Combustible',[['combustible','Cierre mensual'],['remitos','Remitos cisterna'],
                   ['cargamedia','Carga media'],['objetivos','Objetivos']]],
   ['Tienda Full',[['tienda','Carga de turno'],['combostienda','Carga de combos'],
@@ -5372,6 +5730,7 @@ async function vistaAdmin(){
   let c='';
   if(S.tab==='importar')    c=tabImportar();
   if(S.tab==='controlypf') c=await tabControlYPF();
+  if(S.tab==='copa')        c=await tabCopa();
   if(S.tab==='manual')      c=await tabManual();
   if(S.tab==='cargamedia') c=await tabCargaMedia();
   if(S.tab==='objetivos')   c=await tabObjetivos();
@@ -8890,6 +9249,60 @@ function conectar(){
     const M=await combosMano(); delete M[ym];
     if(await guardar('tienda:combos-mano',M)){ S.combosMano=M; toast('Vuelve a lo calculado'); await render(); }
   };
+  /* ---- Copa Elaion ---- */
+  const cpA=q('#cp-arch');
+  if(cpA) cpA.onchange=async()=>{
+    const fs=[...(cpA.files||[])]; if(!fs.length) return;
+    cpA.closest('label').querySelector('strong').textContent='Leyendo…';
+    try{
+      const lista=[];
+      for(const f of fs){
+        const r=leerCopa(await filasDeExcel(f),f.name);
+        if(r.error) throw new Error(r.error);
+        lista.push(r);
+      }
+      S.copaPrevia={lista};
+    }catch(e){ S.copaPrevia={error:(e&&e.message)||'no se pudo leer'}; }
+    await render();
+  };
+  const cpG=q('#cp-guardar');
+  if(cpG) cpG.onclick=async()=>{
+    const C=await copa();
+    S.copaPrevia.lista.forEach(op=>{ C.ops[op.id]=op; });   // reemplaza, no suma
+    const n=S.copaPrevia.lista.length;
+    if(await guardar('copa:elaion',C)){
+      S.copa=C; S.copaPrevia=null;
+      toast(n===1?'Reporte guardado':`${n} reportes guardados`); await render();
+    }
+  };
+  document.querySelectorAll('#app [data-cpdel]').forEach(b=>b.onclick=async()=>{
+    const C=await copa(), k=b.dataset.cpdel;
+    if(!confirm(`¿Sacar a ${(C.ops[k]||{}).nombre||k} de la copa?`)) return;
+    delete C.ops[k]; if(S.copaSel===k) S.copaSel=null;
+    if(await guardar('copa:elaion',C)){ S.copa=C; toast('Listo'); await render(); }
+  });
+  const cpL=q('#cp-limpiar');
+  if(cpL) cpL.onclick=async()=>{
+    if(!confirm('¿Borrar todos los reportes cargados de la copa?')) return;
+    const C=await copa(); C.ops={}; S.copaSel=null;
+    if(await guardar('copa:elaion',C)){ S.copa=C; toast('Borrado'); await render(); }
+  };
+  document.querySelectorAll('#app [data-cpfuera]').forEach(b=>b.onclick=async()=>{
+    const C=await copa(); C.fuera[b.dataset.cpfuera]=true;
+    if(await guardar('copa:elaion',C)){ S.copa=C; toast('Sacado del ranking'); await render(); }
+  });
+  document.querySelectorAll('#app [data-cpdentro]').forEach(b=>b.onclick=async()=>{
+    const C=await copa(); delete C.fuera[b.dataset.cpdentro];
+    if(await guardar('copa:elaion',C)){ S.copa=C; toast('Vuelve a contar'); await render(); }
+  });
+  document.querySelectorAll('#app [data-cplit]').forEach(i=>i.onchange=async()=>{
+    const C=await copa(), v=numero(i.value);
+    if(v>0) C.lit[i.dataset.cplit]=v; else delete C.lit[i.dataset.cplit];
+    if(await guardar('copa:elaion',C)){ S.copa=C; await render(); }
+  });
+  document.querySelectorAll('#app [data-copasel]').forEach(tr=>tr.onclick=async()=>{
+    S.copaSel=(S.copaSel===tr.dataset.copasel)?null:tr.dataset.copasel; await render();
+  });
   const cyA=q('#cy-arch');
   if(cyA) cyA.onchange=async()=>{
     const fs=[...(cyA.files||[])]; if(!fs.length) return;
