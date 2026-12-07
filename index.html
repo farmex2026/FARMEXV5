@@ -3500,7 +3500,7 @@ async function provVenc(){
   return S.provV;
 }
 const guardarProvV=()=>guardar('tienda:proveedores',S.provV);
-const VERSION='6.8';
+const VERSION='6.9';
 const DIAS_GRACIA=5;    // lo vencido se sigue viendo estos días
 const DIAS_AVISO=30;    // se marca lo que vence dentro de este plazo
 async function vencimientos(){
@@ -4677,17 +4677,18 @@ async function tabCopa(){
 const copaTile=(v,u,t,d)=>`<div class="copa-tile${d?' fuerte':''}">
   <b>${v}${u?`<i>${u}</i>`:''}</b><small>${t}</small></div>`;
 
-function tablaCopa(R,C,conFicha){
+// playa: lo ven los chicos, así que no muestra plata
+function tablaCopa(R,C,playa){
   const tope=Math.max(1,R[0]?R[0].r.litros:1);
   return `<div class="scroll"><table class="copa-tabla"><thead><tr>
       <th>#</th><th>Playero</th><th class="num">Litros</th><th class="num">Unidades</th>
-      <th class="num">Plata</th><th></th></tr></thead><tbody>
-    ${R.map((x,i)=>`<tr class="${S.copaSel===x.k?'sel ':''}${conFicha?'copa-fila':''}"${conFicha?` data-copasel="${esc(x.k)}"`:''}>
+      ${playa?'':'<th class="num">Plata</th>'}<th></th></tr></thead><tbody>
+    ${R.map((x,i)=>`<tr class="${S.copaSel===x.k?'sel ':''}${playa?'copa-fila':''}"${playa?` data-copasel="${esc(x.k)}"`:''}>
       <td class="copa-pos p${i+1}">${i+1}</td>
       <td><strong>${esc(x.op.nombre)}</strong><small class="copa-leg">legajo ${esc(x.op.id)}</small></td>
       <td class="num"><strong style="color:var(--cian-suave)">${nf(x.r.litros,1)}</strong>${x.r.dudosos?' <span title="hay unidades sin litraje">?</span>':''}</td>
       <td class="num">${nf(x.r.unidades)}</td>
-      <td class="num">$ ${nf(x.r.pesos)}</td>
+      ${playa?'':`<td class="num">$ ${nf(x.r.pesos)}</td>`}
       <td class="copa-barra-c"><span class="copa-barra" style="width:${Math.max(3,Math.round(x.r.litros/tope*100))}%"></span></td>
     </tr>`).join('')}
   </tbody></table></div>`;
@@ -4700,13 +4701,13 @@ async function vistaCopa(){
     <h2>Copa Elaion</h2><p class="sub">Todavía no hay reportes cargados.
     Se cargan en Administración → Ventas → Copa Elaion.</p></div></div>`;
   let tl=0; R.forEach(x=>tl+=x.r.litros);
-  const py=proyeccionCopa(tl,R.reduce((a,x)=>a+x.r.pesos,0),P);
+  const py=proyeccionCopa(tl,0,P);
   const sel=R.find(x=>x.k===S.copaSel);
   const podio=[1,0,2].map(i=>{ const x=R[i]; if(!x) return '';
     return `<div class="copa-lugar l${i+1}"><div class="pu">${i+1}º</div>
       <div class="nm">${esc(x.op.nombre)}</div>
       <div class="va">${nf(x.r.litros,1)}<i>L</i></div>
-      <div class="sb">${nf(x.r.unidades)} u · $ ${nf(x.r.pesos)}</div></div>`;}).join('');
+      <div class="sb">${nf(x.r.unidades)} ${x.r.unidades===1?'envase':'envases'}</div></div>`;}).join('');
 
   return `<div class="envoltorio">
     <div class="tarjeta">
@@ -4724,21 +4725,21 @@ async function vistaCopa(){
 
 function fichaCopa(x){
   const r=x.r;
-  const lista=(tit,arr,conLit,tu,tp,tlit,nota)=>`<div class="copa-col">
+  // sin plata: esta vista la ven los chicos
+  const lista=(tit,arr,conLit,tu,tlit,nota)=>`<div class="copa-col">
     <h3>${tit}</h3>${nota?`<p class="sub">${nota}</p>`:''}
     ${arr.length?`<div class="scroll"><table><tbody>
       ${arr.map(it=>`<tr><td>${esc(it.det)}</td><td class="num">${nf(it.cant)} u</td>
-        ${conLit?`<td class="num">${it.lit==null?'—':nf(it.lit,1)+' L'}</td>`:''}
-        <td class="num">$ ${nf(it.total)}</td></tr>`).join('')}
+        ${conLit?`<td class="num">${it.lit==null?'—':nf(it.lit,1)+' L'}</td>`:''}</tr>`).join('')}
       <tr class="copa-total"><td>Total</td><td class="num">${nf(tu)} u</td>
-        ${conLit?`<td class="num">${nf(tlit,1)} L</td>`:''}<td class="num">$ ${nf(tp)}</td></tr>
+        ${conLit?`<td class="num">${nf(tlit,1)} L</td>`:''}</tr>
     </tbody></table></div>`:`<p class="sub">Sin ventas.</p>`}</div>`;
   return `<div class="tarjeta">
     <h2>${esc(x.op.nombre)}</h2>
     <p class="sub">Legajo ${esc(x.op.id)} · ${copaDMY(x.op.desde)}${x.op.hasta&&x.op.hasta!==x.op.desde?' al '+copaDMY(x.op.hasta):''}</p>
     <div class="copa-dos">
-      ${lista('Elaion · cuenta para la copa',r.elaion,true,r.unidades,r.pesos,r.litros)}
-      ${lista('Otras ventas · no suman',r.otros,false,r.otrosU,r.otrosP,0,
+      ${lista('Elaion · cuenta para la copa',r.elaion,true,r.unidades,r.litros)}
+      ${lista('Otras ventas · no suman',r.otros,false,r.otrosU,0,
         'Lubricantes de otras marcas, refrigerantes, grasas y aditivos.')}
     </div>
     ${r.sacados.length?`<p class="copa-pie">Hay ${nf(r.fueraU)} unidades de Elaion sacadas del ranking por ser venta de boxes.</p>`:''}
