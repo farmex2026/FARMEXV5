@@ -3500,7 +3500,7 @@ async function provVenc(){
   return S.provV;
 }
 const guardarProvV=()=>guardar('tienda:proveedores',S.provV);
-const VERSION='6.7';
+const VERSION='6.8';
 const DIAS_GRACIA=5;    // lo vencido se sigue viendo estos días
 const DIAS_AVISO=30;    // se marca lo que vence dentro de este plazo
 async function vencimientos(){
@@ -4468,10 +4468,11 @@ const litrosDe=(det,C)=>{ const k=claveProd(det);
 // lee el Excel de DEBO: quién es el operario, qué período y los renglones de venta
 function leerCopa(filas,nombreArch){
   const t=v=>v==null?'':String(v).trim();
-  let id='',nombre='',desde='',hasta='';
+  let id='',nombre='',desde='',hasta='',vioOperario=false;
   for(let i=0;i<Math.min(filas.length,20);i++){
     const f=filas[i]||[], a=t(f[0]).toUpperCase();
     if(a.startsWith('OPERARIO')){
+      vioOperario=true;
       const crudo=t(f[1]).replace(/^DESDE:?/i,'').trim();
       const m=crudo.match(/^(\d+)\s*-\s*(.*)$/);
       if(m){ id=m[1]; nombre=m[2].trim(); } else nombre=crudo;
@@ -4483,19 +4484,22 @@ function leerCopa(filas,nombreArch){
     const f=(filas[i]||[]).map(c=>t(c).toUpperCase());
     if(f.includes('CANTIDAD')&&f.includes('DETALLE')){ h=i; break; }
   }
-  if(h<0) return {error:`${nombreArch}: no encontré la fila de encabezado con Detalle y Cantidad`};
-  const enc=(filas[h]||[]).map(c=>t(c).toUpperCase());
-  const cDet=enc.indexOf('DETALLE'), cCant=enc.indexOf('CANTIDAD'),
-        cTot=enc.indexOf('TOTAL'), cCod=enc.indexOf('PRODUCTO');
+  // si no hay ni encabezado ni fila de operario, esto no es el reporte de DEBO
+  if(h<0&&!vioOperario) return {error:`${nombreArch}: no parece el reporte Ventas Analítica por Rubro`};
   const items=[];
-  for(let i=h+1;i<filas.length;i++){
-    const f=filas[i]||[], det=t(f[cDet]);
-    if(!det||/^TOTAL\b/i.test(det)) continue;      // TOTAL ITEM / LEVEL5 / GENERAL
-    const cant=numero(f[cCant]);
-    if(!cant) continue;                            // títulos de rubro, sin cantidad
-    items.push({cod:t(f[cCod]),det,cant,total:numero(f[cTot])});
+  if(h>=0){
+    const enc=(filas[h]||[]).map(c=>t(c).toUpperCase());
+    const cDet=enc.indexOf('DETALLE'), cCant=enc.indexOf('CANTIDAD'),
+          cTot=enc.indexOf('TOTAL'), cCod=enc.indexOf('PRODUCTO');
+    for(let i=h+1;i<filas.length;i++){
+      const f=filas[i]||[], det=t(f[cDet]);
+      if(!det||/^TOTAL\b/i.test(det)) continue;      // TOTAL ITEM / LEVEL5 / GENERAL
+      const cant=numero(f[cCant]);
+      if(!cant) continue;                            // títulos de rubro, sin cantidad
+      items.push({cod:t(f[cCod]),det,cant,total:numero(f[cTot])});
+    }
   }
-  if(!items.length) return {error:`${nombreArch}: no encontré renglones de venta`};
+  // sin renglones no es un error: ese playero vendió 0 en el período y entra igual
   // el nombre del archivo manda para el nombre de pila: en DEBO suele venir con errores
   const base=String(nombreArch||'').replace(/\.[^.]+$/,'');
   const m2=base.match(/^(\d+)\s*[-_ ]\s*(.+)$/);
@@ -4575,17 +4579,23 @@ async function tabCopa(){
   return `<div class="aviso">Un Excel por playero: el reporte <strong>Ventas Analítica por Rubro</strong> de DEBO,
     filtrado por operario. Si el archivo se llama <strong>109-Cristian.xlsx</strong> uso ese nombre de pila.
     Al ranking suma <strong>solo lo que dice ELAION</strong>; el resto queda en la ficha de cada uno como otras ventas.
+    Mandá <strong>todos los reportes juntos</strong>, no hay tope: si son 9, los 9 de una.
+    Si un archivo viene sin ventas, ese playero entra igual con 0.
     Volver a subir el mismo operario <strong>reemplaza</strong> lo anterior, no lo suma.</div>
 
   <div class="tarjeta">
     <h2>Cargar los reportes</h2>
-    <label class="archivo"><strong>Elegir archivos</strong><small>.xlsx · uno por operario, podés mandar varios juntos</small>
+    <label class="archivo"><strong>Elegir archivos</strong><small>.xlsx · uno por operario, seleccionalos a todos juntos</small>
       <input type="file" id="cp-arch" accept=".xlsx,.xls" multiple></label>
     ${prev?(prev.error
-      ? `<div class="aviso mal" style="margin-top:11px">${esc(prev.error)}</div>`
-      : `<div class="aviso bien" style="margin-top:11px">${prev.lista.map(x=>{
+      ? `<div class="aviso mal" style="margin-top:11px">${esc(prev.error).replace(/\n/g,'<br>')}</div>`
+      : `${(prev.fallos||[]).length?`<div class="aviso mal" style="margin-top:11px">${
+          prev.fallos.map(esc).join('<br>')}</div>`:''}
+        <div class="aviso bien" style="margin-top:11px">${prev.lista.map(x=>{
           const rr=resumenCopa(x,C);
-          return `<strong>${esc(x.nombre)}</strong> (legajo ${esc(x.id)}): ${nf(rr.unidades)} u de Elaion · ${nf(rr.litros,1)} L`;
+          return `<strong>${esc(x.nombre)}</strong> (legajo ${esc(x.id)}): `+
+            (x.items.length?`${nf(rr.unidades)} u de Elaion · ${nf(rr.litros,1)} L`
+                           :`sin ventas en el período, entra con 0`);
         }).join('<br>')}</div>
         <button class="btn" id="cp-guardar">Guardar ${prev.lista.length===1?'el reporte':'los '+prev.lista.length+' reportes'}</button>`
       ):''}
@@ -9253,16 +9263,16 @@ function conectar(){
   const cpA=q('#cp-arch');
   if(cpA) cpA.onchange=async()=>{
     const fs=[...(cpA.files||[])]; if(!fs.length) return;
-    cpA.closest('label').querySelector('strong').textContent='Leyendo…';
-    try{
-      const lista=[];
-      for(const f of fs){
-        const r=leerCopa(await filasDeExcel(f),f.name);
-        if(r.error) throw new Error(r.error);
-        lista.push(r);
-      }
-      S.copaPrevia={lista};
-    }catch(e){ S.copaPrevia={error:(e&&e.message)||'no se pudo leer'}; }
+    const et=cpA.closest('label').querySelector('strong');
+    const lista=[], fallos=[];
+    for(let i=0;i<fs.length;i++){
+      et.textContent=fs.length>1?`Leyendo ${i+1} de ${fs.length}…`:'Leyendo…';
+      try{
+        const r=leerCopa(await filasDeExcel(fs[i]),fs[i].name);
+        if(r.error) fallos.push(r.error); else lista.push(r);
+      }catch(e){ fallos.push(`${fs[i].name}: ${(e&&e.message)||'no se pudo leer'}`); }
+    }
+    S.copaPrevia=lista.length?{lista,fallos}:{error:fallos.join('\n')||'no se pudo leer ningún archivo'};
     await render();
   };
   const cpG=q('#cp-guardar');
