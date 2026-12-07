@@ -3500,7 +3500,7 @@ async function provVenc(){
   return S.provV;
 }
 const guardarProvV=()=>guardar('tienda:proveedores',S.provV);
-const VERSION='6.9';
+const VERSION='7.0';
 const DIAS_GRACIA=5;    // lo vencido se sigue viendo estos días
 const DIAS_AVISO=30;    // se marca lo que vence dentro de este plazo
 async function vencimientos(){
@@ -4499,7 +4499,7 @@ function leerCopa(filas,nombreArch){
       items.push({cod:t(f[cCod]),det,cant,total:numero(f[cTot])});
     }
   }
-  // sin renglones no es un error: ese playero vendió 0 en el período y entra igual
+  // sin renglones no es un error: ese vendedor vendió 0 en el período y entra igual
   // el nombre del archivo manda para el nombre de pila: en DEBO suele venir con errores
   const base=String(nombreArch||'').replace(/\.[^.]+$/,'');
   const m2=base.match(/^(\d+)\s*[-_ ]\s*(.+)$/);
@@ -4525,6 +4525,17 @@ function resumenCopa(op,C){
 }
 const rankingCopa=C=>Object.keys(C.ops).map(k=>({k,op:C.ops[k],r:resumenCopa(C.ops[k],C)}))
   .sort((a,b)=>b.r.litros-a.r.litros||b.r.unidades-a.r.unidades);
+
+const rangoCopa=o=>o.desde?copaDMY(o.desde)+(o.hasta&&o.hasta!==o.desde?' al '+copaDMY(o.hasta):''):'sin fecha';
+
+// los reportes se sacan del 1 a la fecha: si uno vino de otro rango hay que avisar
+function desparejosCopa(C){
+  const g={};
+  Object.values(C.ops).forEach(o=>{ const k=(o.desde||'')+'|'+(o.hasta||'');
+    (g[k]=g[k]||{rango:rangoCopa(o),quienes:[]}).quienes.push(o.nombre); });
+  const ks=Object.keys(g);
+  return ks.length>1?ks.map(k=>g[k]).sort((a,b)=>b.quienes.length-a.quienes.length):null;
+}
 
 function periodoCopa(C){
   const ds=[],hs=[];
@@ -4562,7 +4573,7 @@ function productosCopa(C){
 
 /* ---------- Copa Elaion · Administración → Ventas ---------- */
 async function tabCopa(){
-  const C=await copa(), R=rankingCopa(C), P=periodoCopa(C), prev=S.copaPrevia;
+  const C=await copa(), R=rankingCopa(C), P=periodoCopa(C), prev=S.copaPrevia, desp=desparejosCopa(C);
   let tl=0,tu=0,tp=0,ou=0,op_=0; const alertas=[];
   R.forEach(x=>{ tl+=x.r.litros; tu+=x.r.unidades; tp+=x.r.pesos; ou+=x.r.otrosU; op_+=x.r.otrosP;
     x.r.alertas.forEach(a=>alertas.push({op:x.op,a})); });
@@ -4576,16 +4587,16 @@ async function tabCopa(){
     const k=claveProd(it.det); sinLit[k]=sinLit[k]||{det:it.det,cant:0}; sinLit[k].cant+=it.cant; }));
   const ksSin=Object.keys(sinLit);
 
-  return `<div class="aviso">Un Excel por playero: el reporte <strong>Ventas Analítica por Rubro</strong> de DEBO,
+  return `<div class="aviso">Un Excel por vendedor: el reporte <strong>Ventas Analítica por Rubro</strong> de DEBO,
     filtrado por operario. Si el archivo se llama <strong>109-Cristian.xlsx</strong> uso ese nombre de pila.
     Al ranking suma <strong>solo lo que dice ELAION</strong>; el resto queda en la ficha de cada uno como otras ventas.
     Mandá <strong>todos los reportes juntos</strong>, no hay tope: si son 9, los 9 de una.
-    Si un archivo viene sin ventas, ese playero entra igual con 0.
+    Si un archivo viene sin ventas, ese vendedor entra igual con 0.
     Volver a subir el mismo operario <strong>reemplaza</strong> lo anterior, no lo suma.</div>
 
   <div class="tarjeta">
     <h2>Cargar los reportes</h2>
-    <label class="archivo"><strong>Elegir archivos</strong><small>.xlsx · uno por operario, seleccionalos a todos juntos</small>
+    <label class="archivo"><strong>Elegir archivos</strong><small>.xlsx · uno por vendedor, seleccionalos a todos juntos</small>
       <input type="file" id="cp-arch" accept=".xlsx,.xls" multiple></label>
     ${prev?(prev.error
       ? `<div class="aviso mal" style="margin-top:11px">${esc(prev.error).replace(/\n/g,'<br>')}</div>`
@@ -4593,22 +4604,27 @@ async function tabCopa(){
           prev.fallos.map(esc).join('<br>')}</div>`:''}
         <div class="aviso bien" style="margin-top:11px">${prev.lista.map(x=>{
           const rr=resumenCopa(x,C);
-          return `<strong>${esc(x.nombre)}</strong> (legajo ${esc(x.id)}): `+
+          return `<strong>${esc(x.nombre)}</strong> · ${esc(rangoCopa(x))} · `+
             (x.items.length?`${nf(rr.unidades)} u de Elaion · ${nf(rr.litros,1)} L`
                            :`sin ventas en el período, entra con 0`);
         }).join('<br>')}</div>
         <button class="btn" id="cp-guardar">Guardar ${prev.lista.length===1?'el reporte':'los '+prev.lista.length+' reportes'}</button>`
       ):''}
     ${R.length?`<div class="copa-chips">${R.map(x=>
-      `<span class="copa-chip"><b>${esc(x.op.nombre)}</b><small>${esc(x.op.arch||('legajo '+x.op.id))}</small>
+      `<span class="copa-chip"><b>${esc(x.op.nombre)}</b><small>${esc(rangoCopa(x.op))}</small>
         <button class="x" data-cpdel="${esc(x.k)}" title="Sacar a ${esc(x.op.nombre)}">×</button></span>`).join('')}
       <button class="btn sec" id="cp-limpiar">Borrar todo</button></div>`:''}
+    ${P?`<p class="copa-pie">Reporte cargado: <strong>del ${copaDMY(P.desde)} al ${copaDMY(P.hasta)}</strong>
+      · ${P.dias} ${P.dias===1?'día':'días'} de ${nombreMes(P.ym)} · ${R.length} ${R.length===1?'vendedor':'vendedores'}.</p>`:''}
+    ${desp?`<div class="aviso mal" style="margin-top:11px"><strong>Ojo: los archivos no son del mismo período.</strong><br>
+      ${desp.map(g=>`${esc(g.rango)}: ${g.quienes.map(esc).join(', ')}`).join('<br>')}<br>
+      Volvé a bajar de DEBO los que estén mal y subilos de nuevo.</div>`:''}
   </div>
 
   ${alertas.length?`<div class="tarjeta">
     <h2>Revisar: envases de 4 litros o más</h2>
-    <p class="sub">Los bidones grandes suelen salir de boxes, no de playa. Fijate cada uno y sacalo si no le corresponde al playero.</p>
-    <div class="scroll"><table><thead><tr><th>Playero</th><th>Producto</th><th class="num">Unidades</th>
+    <p class="sub">Los bidones grandes suelen salir de boxes, no de playa. Fijate cada uno y sacalo si no le corresponde al vendedor.</p>
+    <div class="scroll"><table><thead><tr><th>Vendedor</th><th>Producto</th><th class="num">Unidades</th>
       <th class="num">Litros</th><th></th></tr></thead><tbody>
       ${alertas.map(({op,a})=>`<tr>
         <td>${esc(op.nombre)}</td><td>${esc(a.det)}</td>
@@ -4619,7 +4635,7 @@ async function tabCopa(){
 
   ${R.some(x=>x.r.sacados.length)?`<div class="tarjeta">
     <h2>Sacados del ranking</h2>
-    <div class="scroll"><table><thead><tr><th>Playero</th><th>Producto</th><th class="num">Unidades</th>
+    <div class="scroll"><table><thead><tr><th>Vendedor</th><th>Producto</th><th class="num">Unidades</th>
       <th class="num">Plata</th><th></th></tr></thead><tbody>
       ${R.flatMap(x=>x.r.sacados.map(s=>`<tr>
         <td>${esc(x.op.nombre)}</td><td>${esc(s.det)}</td><td class="num">${nf(s.cant)}</td>
@@ -4681,7 +4697,7 @@ const copaTile=(v,u,t,d)=>`<div class="copa-tile${d?' fuerte':''}">
 function tablaCopa(R,C,playa){
   const tope=Math.max(1,R[0]?R[0].r.litros:1);
   return `<div class="scroll"><table class="copa-tabla"><thead><tr>
-      <th>#</th><th>Playero</th><th class="num">Litros</th><th class="num">Unidades</th>
+      <th>#</th><th>Vendedor</th><th class="num">Litros</th><th class="num">Unidades</th>
       ${playa?'':'<th class="num">Plata</th>'}<th></th></tr></thead><tbody>
     ${R.map((x,i)=>`<tr class="${S.copaSel===x.k?'sel ':''}${playa?'copa-fila':''}"${playa?` data-copasel="${esc(x.k)}"`:''}>
       <td class="copa-pos p${i+1}">${i+1}</td>
@@ -4713,7 +4729,7 @@ async function vistaCopa(){
     <div class="tarjeta">
       <h2>Copa Elaion</h2>
       <p class="sub">Gana el que más <strong>litros de Elaion</strong> vende.
-        ${P?`Del ${copaDMY(P.desde)} al ${copaDMY(P.hasta)} · ${nombreMes(P.ym)}`:''}
+        ${P?`Ventas <strong>del ${copaDMY(P.desde)} al ${copaDMY(P.hasta)}</strong> de ${nombreMes(P.ym)}`:''}
         ${py?` · entre todos van ${nf(tl,1)} L, a ${nf(py.porDia,1)} L por día.`:''}</p>
       <div class="copa-podio">${podio}</div>
       ${tablaCopa(R,C,true)}
@@ -4736,7 +4752,7 @@ function fichaCopa(x){
     </tbody></table></div>`:`<p class="sub">Sin ventas.</p>`}</div>`;
   return `<div class="tarjeta">
     <h2>${esc(x.op.nombre)}</h2>
-    <p class="sub">Legajo ${esc(x.op.id)} · ${copaDMY(x.op.desde)}${x.op.hasta&&x.op.hasta!==x.op.desde?' al '+copaDMY(x.op.hasta):''}</p>
+    <p class="sub">Legajo ${esc(x.op.id)} · ventas del ${esc(rangoCopa(x.op))}</p>
     <div class="copa-dos">
       ${lista('Elaion · cuenta para la copa',r.elaion,true,r.unidades,r.litros)}
       ${lista('Otras ventas · no suman',r.otros,false,r.otrosU,0,
