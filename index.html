@@ -3500,7 +3500,7 @@ async function provVenc(){
   return S.provV;
 }
 const guardarProvV=()=>guardar('tienda:proveedores',S.provV);
-const VERSION='7.0';
+const VERSION='7.1';
 const DIAS_GRACIA=5;    // lo vencido se sigue viendo estos días
 const DIAS_AVISO=30;    // se marca lo que vence dentro de este plazo
 async function vencimientos(){
@@ -4436,7 +4436,7 @@ async function controlYPF(){
 async function copa(){
   if(!S.copa) S.copa=await leer('copa:elaion',{});
   const C=S.copa;
-  C.ops=C.ops||{}; C.lit=C.lit||{}; C.fuera=C.fuera||{};
+  C.ops=C.ops||{}; C.lit=C.lit||{}; C.fuera=C.fuera||{}; C.nombres=C.nombres||{};
   return C;
 }
 const esElaion=d=>String(d||'').toUpperCase().includes('ELAION');
@@ -4500,11 +4500,14 @@ function leerCopa(filas,nombreArch){
     }
   }
   // sin renglones no es un error: ese vendedor vendió 0 en el período y entra igual
-  // el nombre del archivo manda para el nombre de pila: en DEBO suele venir con errores
+  // el nombre sale de DEBO; del archivo saco el legajo nomás, porque atrás suele ir la fecha
   const base=String(nombreArch||'').replace(/\.[^.]+$/,'');
-  const m2=base.match(/^(\d+)\s*[-_ ]\s*(.+)$/);
-  if(m2){ id=id||m2[1]; nombre=nomLindo(m2[2]+' '+nombre.split(/\s+/).slice(1).join(' ')); }
-  else nombre=nomLindo(nombre);
+  const m2=base.match(/^(\d+)\s*[-_ ]/);
+  if(m2) id=id||m2[1];
+  nombre=nomLindo(nombre);
+  if(!nombre){                      // sin nombre en el encabezado, uso lo que tenga letras
+    nombre=nomLindo(base.replace(/[\d_\-\/.]+/g,' ').trim());
+  }
   return {id:id||base,nombre:nombre.trim()||base,desde,hasta,arch:nombreArch,items,ts:Date.now()};
 }
 
@@ -4523,7 +4526,10 @@ function resumenCopa(op,C){
   });
   return r;
 }
-const rankingCopa=C=>Object.keys(C.ops).map(k=>({k,op:C.ops[k],r:resumenCopa(C.ops[k],C)}))
+// el nombre que se muestra: el corregido a mano si lo hay, si no el de DEBO
+const nombreCopa=(op,C)=>(C.nombres&&C.nombres[op.id])||op.nombre||('Legajo '+op.id);
+const rankingCopa=C=>Object.keys(C.ops).map(k=>({
+    k, op:Object.assign({},C.ops[k],{nombre:nombreCopa(C.ops[k],C)}), r:resumenCopa(C.ops[k],C)}))
   .sort((a,b)=>b.r.litros-a.r.litros||b.r.unidades-a.r.unidades);
 
 const rangoCopa=o=>o.desde?copaDMY(o.desde)+(o.hasta&&o.hasta!==o.desde?' al '+copaDMY(o.hasta):''):'sin fecha';
@@ -4612,6 +4618,7 @@ async function tabCopa(){
       ):''}
     ${R.length?`<div class="copa-chips">${R.map(x=>
       `<span class="copa-chip"><b>${esc(x.op.nombre)}</b><small>${esc(rangoCopa(x.op))}</small>
+        <button class="x" data-cpnom="${esc(x.k)}" title="Corregir el nombre">✎</button>
         <button class="x" data-cpdel="${esc(x.k)}" title="Sacar a ${esc(x.op.nombre)}">×</button></span>`).join('')}
       <button class="btn sec" id="cp-limpiar">Borrar todo</button></div>`:''}
     ${P?`<p class="copa-pie">Reporte cargado: <strong>del ${copaDMY(P.desde)} al ${copaDMY(P.hasta)}</strong>
@@ -9302,6 +9309,13 @@ function conectar(){
       toast(n===1?'Reporte guardado':`${n} reportes guardados`); await render();
     }
   };
+  document.querySelectorAll('#app [data-cpnom]').forEach(b=>b.onclick=async()=>{
+    const C=await copa(), k=b.dataset.cpnom, op=C.ops[k]; if(!op) return;
+    const v=prompt('Nombre del vendedor (legajo '+k+')',nombreCopa(op,C));
+    if(v===null) return;
+    if(v.trim()) C.nombres[k]=v.trim(); else delete C.nombres[k];
+    if(await guardar('copa:elaion',C)){ S.copa=C; toast('Nombre guardado'); await render(); }
+  });
   document.querySelectorAll('#app [data-cpdel]').forEach(b=>b.onclick=async()=>{
     const C=await copa(), k=b.dataset.cpdel;
     if(!confirm(`¿Sacar a ${(C.ops[k]||{}).nombre||k} de la copa?`)) return;
