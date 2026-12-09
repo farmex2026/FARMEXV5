@@ -3500,7 +3500,7 @@ async function provVenc(){
   return S.provV;
 }
 const guardarProvV=()=>guardar('tienda:proveedores',S.provV);
-const VERSION='7.1';
+const VERSION='7.2';
 const DIAS_GRACIA=5;    // lo vencido se sigue viendo estos días
 const DIAS_AVISO=30;    // se marca lo que vence dentro de este plazo
 async function vencimientos(){
@@ -4526,8 +4526,14 @@ function resumenCopa(op,C){
   });
   return r;
 }
+// un "nombre" que son solo números y guiones es una fecha que se coló: no lo muestro
+const nombreFeo=n=>!n||!/[a-záéíóúñü]/i.test(String(n));
 // el nombre que se muestra: el corregido a mano si lo hay, si no el de DEBO
-const nombreCopa=(op,C)=>(C.nombres&&C.nombres[op.id])||op.nombre||('Legajo '+op.id);
+function nombreCopa(op,C){
+  const mano=C&&C.nombres&&C.nombres[op.id];
+  if(mano) return mano;
+  return nombreFeo(op.nombre)?('Legajo '+op.id):op.nombre;
+}
 const rankingCopa=C=>Object.keys(C.ops).map(k=>({
     k, op:Object.assign({},C.ops[k],{nombre:nombreCopa(C.ops[k],C)}), r:resumenCopa(C.ops[k],C)}))
   .sort((a,b)=>b.r.litros-a.r.litros||b.r.unidades-a.r.unidades);
@@ -4623,6 +4629,9 @@ async function tabCopa(){
       <button class="btn sec" id="cp-limpiar">Borrar todo</button></div>`:''}
     ${P?`<p class="copa-pie">Reporte cargado: <strong>del ${copaDMY(P.desde)} al ${copaDMY(P.hasta)}</strong>
       · ${P.dias} ${P.dias===1?'día':'días'} de ${nombreMes(P.ym)} · ${R.length} ${R.length===1?'vendedor':'vendedores'}.</p>`:''}
+    ${R.some(x=>nombreFeo(C.ops[x.k].nombre)&&!C.nombres[x.k])?`<div class="aviso mal" style="margin-top:11px">
+      <strong>Hay vendedores sin nombre.</strong> Quedaron de una carga vieja, cuando tomaba mal el nombre del archivo.
+      Volvé a subir esos reportes y salen bien, o tocá el lápiz de cada uno y escribilo a mano.</div>`:''}
     ${desp?`<div class="aviso mal" style="margin-top:11px"><strong>Ojo: los archivos no son del mismo período.</strong><br>
       ${desp.map(g=>`${esc(g.rango)}: ${g.quienes.map(esc).join(', ')}`).join('<br>')}<br>
       Volvé a bajar de DEBO los que estén mal y subilos de nuevo.</div>`:''}
@@ -4708,7 +4717,8 @@ function tablaCopa(R,C,playa){
       ${playa?'':'<th class="num">Plata</th>'}<th></th></tr></thead><tbody>
     ${R.map((x,i)=>`<tr class="${S.copaSel===x.k?'sel ':''}${playa?'copa-fila':''}"${playa?` data-copasel="${esc(x.k)}"`:''}>
       <td class="copa-pos p${i+1}">${i+1}</td>
-      <td><strong>${esc(x.op.nombre)}</strong><small class="copa-leg">legajo ${esc(x.op.id)}</small></td>
+      <td><strong>${esc(x.op.nombre)}</strong>${x.op.nombre==='Legajo '+x.op.id?'':
+        `<small class="copa-leg">legajo ${esc(x.op.id)}</small>`}</td>
       <td class="num"><strong style="color:var(--cian-suave)">${nf(x.r.litros,1)}</strong>${x.r.dudosos?' <span title="hay unidades sin litraje">?</span>':''}</td>
       <td class="num">${nf(x.r.unidades)}</td>
       ${playa?'':`<td class="num">$ ${nf(x.r.pesos)}</td>`}
