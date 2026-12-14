@@ -3500,7 +3500,7 @@ async function provVenc(){
   return S.provV;
 }
 const guardarProvV=()=>guardar('tienda:proveedores',S.provV);
-const VERSION='7.3';
+const VERSION='7.4';
 const DIAS_GRACIA=5;    // lo vencido se sigue viendo estos días
 const DIAS_AVISO=30;    // se marca lo que vence dentro de este plazo
 async function vencimientos(){
@@ -4440,6 +4440,8 @@ async function copa(){
   return C;
 }
 const esElaion=d=>String(d||'').toUpperCase().includes('ELAION');
+// litros sin decimal cuando el número es redondo: 15 en vez de 15,0
+const nfL=v=>{const r=Math.round((Number(v)||0)*10)/10; return nf(r, r%1?1:0);};
 const claveProd=d=>String(d||'').toUpperCase().replace(/\s+/g,' ').trim();
 const llaveFuera=(id,det)=>id+'|'+claveProd(det);
 const nomLindo=s=>String(s||'').toLowerCase().replace(/\s+/g,' ').trim()
@@ -4622,7 +4624,7 @@ async function tabCopa(){
         <div class="aviso bien" style="margin-top:11px">${prev.lista.map(x=>{
           const rr=resumenCopa(x,C);
           return `<strong>${esc(x.nombre)}</strong> · ${esc(rangoCopa(x))} · `+
-            (x.items.length?`${nf(rr.unidades)} u de Elaion · ${nf(rr.litros,1)} L`
+            (x.items.length?`${nf(rr.unidades)} u de Elaion · ${nfL(rr.litros)} L`
                            :`sin ventas en el período, entra con 0`);
         }).join('<br>')}</div>
         <button class="btn" id="cp-guardar">Guardar ${prev.lista.length===1?'el reporte':'los '+prev.lista.length+' reportes'}</button>`
@@ -4648,7 +4650,7 @@ async function tabCopa(){
       <th class="num">Litros</th><th></th></tr></thead><tbody>
       ${alertas.map(({op,a})=>`<tr>
         <td>${esc(op.nombre)}</td><td>${esc(a.det)}</td>
-        <td class="num">${nf(a.cant)}</td><td class="num">${nf(a.lit,1)} L</td>
+        <td class="num">${nf(a.cant)}</td><td class="num">${nfL(a.lit)} L</td>
         <td><button class="btn sec copa-mini" data-cpfuera="${esc(llaveFuera(op.id,a.det))}">No cuenta</button></td>
       </tr>`).join('')}
     </tbody></table></div></div>`:''}
@@ -4668,16 +4670,16 @@ async function tabCopa(){
     <h2>Cómo venimos</h2>
     <p class="sub">${P?`Del ${copaDMY(P.desde)} al ${copaDMY(P.hasta)} · ${P.dias} ${P.dias===1?'día':'días'} de ${nombreMes(P.ym)}`:''}</p>
     <div class="copa-tiles">
-      ${copaTile(nf(tl,1),'L','Litros Elaion',true)}
+      ${copaTile(nfL(tl),'L','Litros Elaion',true)}
       ${copaTile(nf(tu),'u','Unidades Elaion')}
       ${copaTile('$ '+nf(tp),'','Facturado Elaion')}
       ${copaTile(py?'$ '+nf(py.precio):'—','/L','Precio por litro')}
-      ${copaTile(py?nf(py.porDia,1):'—','L/día','Ritmo de venta')}
+      ${copaTile(py?nfL(py.porDia):'—','L/día','Ritmo de venta')}
       ${copaTile(py?nf(py.litros,0):'—','L','Proyección del mes',true)}
     </div>
     ${py?`<p class="copa-pie">Si siguen a este ritmo, el mes cierra en <strong>${nf(py.litros,0)} litros</strong>
       y <strong>$ ${nf(py.pesos,0)}</strong> de Elaion en playa
-      (${nf(py.porDia,1)} L y $ ${nf(py.platDia,0)} por día, sobre ${P.delMes} días).
+      (${nfL(py.porDia)} L y $ ${nf(py.platDia,0)} por día, sobre ${P.delMes} días).
       ${ou?`Aparte vendieron ${nf(ou)} unidades de otras marcas por $ ${nf(op_)}, que no entran en la copa.`:''}</p>`:''}
   </div>`:''}
 
@@ -4690,11 +4692,11 @@ async function tabCopa(){
         <td>${esc(p.det)}</td>
         <td class="num">${p.uni==null?'—':nf(p.uni,p.uni<1?2:0)+' L'}</td>
         <td class="num">${nf(p.cant)}</td>
-        <td class="num">${p.lit?nf(p.lit,1):'—'}</td>
+        <td class="num">${p.lit?nfL(p.lit):'—'}</td>
         <td class="num">$ ${nf(p.total)}</td>
         <td class="num">${p.lit?'$ '+nf(p.total/p.lit):'—'}</td></tr>`).join('')}
       <tr class="copa-total"><td>Total</td><td></td><td class="num">${nf(tu)}</td>
-        <td class="num">${nf(tl,1)}</td><td class="num">$ ${nf(tp)}</td>
+        <td class="num">${nfL(tl)}</td><td class="num">$ ${nf(tp)}</td>
         <td class="num">${tl?'$ '+nf(tp/tl):'—'}</td></tr>
     </tbody></table></div></div>`:''}
 
@@ -4723,7 +4725,7 @@ function tablaCopa(R,C,playa){
       <td class="copa-pos p${i+1}">${i+1}</td>
       <td><strong>${esc(x.op.nombre)}</strong>${x.op.nombre==='Legajo '+x.op.id?'':
         `<small class="copa-leg">legajo ${esc(x.op.id)}</small>`}</td>
-      <td class="num"><strong style="color:var(--cian-suave)">${nf(x.r.litros,1)}</strong>${x.r.dudosos?' <span title="hay unidades sin litraje">?</span>':''}</td>
+      <td class="num"><strong style="color:var(--cian-suave)">${nfL(x.r.litros)}</strong>${x.r.dudosos?' <span title="hay unidades sin litraje">?</span>':''}</td>
       <td class="num">${nf(x.r.unidades)}</td>
       ${playa?'':`<td class="num">$ ${nf(x.r.pesos)}</td>`}
       <td class="copa-barra-c"><span class="copa-barra" style="width:${Math.max(3,Math.round(x.r.litros/tope*100))}%"></span></td>
@@ -4743,7 +4745,7 @@ async function vistaCopa(){
   const podio=[1,0,2].map(i=>{ const x=R[i]; if(!x) return '';
     return `<div class="copa-lugar l${i+1}"><div class="pu">${i+1}º</div>
       <div class="nm">${esc(x.op.nombre)}</div>
-      <div class="va">${nf(x.r.litros,1)}<i>L</i></div>
+      <div class="va">${nfL(x.r.litros)}<i>L</i></div>
       <div class="sb">${nf(x.r.unidades)} ${x.r.unidades===1?'envase':'envases'}</div></div>`;}).join('');
 
   return `<div class="envoltorio">
@@ -4751,7 +4753,7 @@ async function vistaCopa(){
       <h2>Copa Elaion</h2>
       <p class="sub">Gana el que más <strong>litros de Elaion</strong> vende.
         ${P?`Ventas <strong>del ${copaDMY(P.desde)} al ${copaDMY(P.hasta)}</strong> de ${nombreMes(P.ym)}`:''}
-        ${py?` · entre todos van ${nf(tl,1)} L, a ${nf(py.porDia,1)} L por día.`:''}</p>
+        ${py?` · entre todos van ${nfL(tl)} L, a ${nfL(py.porDia)} L por día.`:''}</p>
       <div class="copa-podio">${podio}</div>
       ${tablaCopa(R,C,true)}
       <p class="copa-pie">Tocá tu nombre para ver el detalle de lo que vendiste.</p>
@@ -4767,9 +4769,9 @@ function fichaCopa(x){
     <h3>${tit}</h3>${nota?`<p class="sub">${nota}</p>`:''}
     ${arr.length?`<div class="scroll"><table><tbody>
       ${arr.map(it=>`<tr><td>${esc(it.det)}</td><td class="num">${nf(it.cant)} u</td>
-        ${conLit?`<td class="num">${it.lit==null?'—':nf(it.lit,1)+' L'}</td>`:''}</tr>`).join('')}
+        ${conLit?`<td class="num">${it.lit==null?'—':nfL(it.lit)+' L'}</td>`:''}</tr>`).join('')}
       <tr class="copa-total"><td>Total</td><td class="num">${nf(tu)} u</td>
-        ${conLit?`<td class="num">${nf(tlit,1)} L</td>`:''}</tr>
+        ${conLit?`<td class="num">${nfL(tlit)} L</td>`:''}</tr>
     </tbody></table></div>`:`<p class="sub">Sin ventas.</p>`}</div>`;
   return `<div class="tarjeta">
     <h2>${esc(x.op.nombre)}</h2>
