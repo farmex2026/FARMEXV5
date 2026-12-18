@@ -587,6 +587,23 @@ tr.pl-min td{background:rgba(34,227,245,.06)}
 .lt-media{display:block;font-size:10.5px;font-style:normal;font-weight:400;
   color:var(--tinta-suave);letter-spacing:.02em;margin-top:1px;opacity:.85}
 .linea-totem .nom{line-height:1.2}
+/* --- Boxes contra el año pasado --- */
+.totem-vs{display:flex;align-items:center;gap:9px;padding:7px 0 2px;font-size:12.5px;color:var(--tinta-suave)}
+.totem-vs .nom{flex:1 1 auto;min-width:0}
+.totem-vs .val{font-variant-numeric:tabular-nums;font-weight:600}
+.totem-vs .dlt{font-variant-numeric:tabular-nums;font-weight:600;padding:1px 7px;border-radius:999px;
+  background:rgba(61,224,160,.14);color:#3DE0A0}
+.totem-vs.baja .dlt{background:rgba(255,107,133,.14);color:var(--alerta)}
+.bx-vs{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:10px}
+.bx-col{background:var(--petroleo-2);border:1px solid var(--linea);border-radius:var(--r);padding:11px 12px}
+.bx-col small{display:block;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--tinta-suave)}
+.bx-col b{display:block;font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums;
+  font-size:25px;font-weight:600;line-height:1.15;margin-top:3px}
+.bx-col b i{font-style:normal;font-size:11px;color:var(--tinta-suave);margin-left:2px}
+.bx-col span{display:block;font-size:11.5px;color:var(--tinta-suave);margin-top:2px}
+.bx-col.sube{border-color:rgba(61,224,160,.5)} .bx-col.sube b{color:#3DE0A0}
+.bx-col.baja{border-color:rgba(255,107,133,.5)} .bx-col.baja b{color:var(--alerta)}
+@media(max-width:640px){.bx-vs{grid-template-columns:1fr}}
 /* --- Copa Elaion --- */
 .copa-chips{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:12px}
 .copa-chip{display:inline-flex;align-items:center;gap:7px;background:var(--petroleo-2);
@@ -616,6 +633,8 @@ tr.pl-min td{background:rgba(34,227,245,.06)}
 .copa-fila{cursor:pointer}
 .copa-fila:hover td{background:rgba(34,227,245,.07)}
 .copa-tabla tr.sel td{background:rgba(34,227,245,.13)}
+.copa-gano{position:relative;font-weight:700;color:#E8BE52}
+.copa-gano::after{content:"★";font-size:9px;margin-left:3px;vertical-align:super}
 .copa-total td{border-top:1px solid var(--linea);font-weight:600;color:var(--cian-suave)}
 .copa-podio{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;align-items:end;margin:12px 0 14px}
 .copa-lugar{background:var(--petroleo-2);border:1px solid var(--linea);border-top-width:3px;
@@ -2858,6 +2877,18 @@ async function vistaCmpBoxes(){
     </div></div>`;
 }
 
+/* ---------- Boxes: cómo viene contra el año pasado ---------- */
+const mesesRoll=(r,a,m)=>Object.keys(r)
+  .filter(k=>(a==='todos'||k.slice(0,4)===a)&&(m==='todos'||k.slice(5,7)===m)).sort();
+// servicios y días del filtro; el mes en curso cuenta solo los días que van
+function resumenRoll(r,a,m){
+  const hoy=new Date(), ymHoy=`${hoy.getFullYear()}-${String(hoy.getMonth()+1).padStart(2,'0')}`;
+  const ms=mesesRoll(r,a,m);
+  let n=0,d=0;
+  ms.forEach(k=>{ n+=Number((r[k]||{}).n)||0; d+=(k===ymHoy?hoy.getDate():diasDelMes(k)); });
+  return {n,d,meses:ms.length,porDia:d?n/d:0};
+}
+
 async function vistaBoxes(){
   const r=await rollBoxes(), CT=await control();
   const todos=Object.keys(r).sort();
@@ -2948,6 +2979,41 @@ async function vistaBoxes(){
   const tarjeta=(titulo,sub,cuerpo)=>`<div class="tarjeta"><h2>${titulo}</h2>
     ${sub?`<p class="sub">${sub}</p>`:''}${cuerpo}</div>`;
 
+  /* --- el mismo período del año pasado, para ver de una si vamos mejor o peor --- */
+  const anioAnt=fa==='todos'?null:String(Number(fa)-1);
+  const act=resumenRoll(r,fa,fm);
+  const ant=anioAnt?resumenRoll(r,anioAnt,fm):null;
+  const rotuloAnt=anioAnt?(fm==='todos'?'Año '+anioAnt:nombreMes(`${anioAnt}-${fm}`)):'';
+  const hayAnt=!!(ant&&ant.meses);
+  const dif=hayAnt?act.n-ant.n:0, difD=hayAnt?act.porDia-ant.porDia:0;
+  // el porcentaje va sobre el ritmo diario: los totales no se pueden comparar si los períodos son distintos
+  const pct=hayAnt&&ant.porDia?difD/ant.porDia*100:null;
+  const mismoLargo=hayAnt&&act.d===ant.d;
+  const signo=v=>v>0?'+':(v<0?'−':'');
+  // renglón chico abajo del total del tótem
+  const vs=!anioAnt?'':hayAnt
+    ? `<div class="totem-vs ${difD>=0?'sube':'baja'}"><span class="nom">${esc(rotuloAnt)}</span>
+        <span class="val">${nf(ant.n)}</span>
+        <span class="dlt">${signo(difD)}${nf(Math.abs(difD),1)} por día${pct===null?'':` · ${signo(difD)}${nf(Math.abs(pct),0)}%`}</span></div>`
+    : `<div class="totem-vs"><span class="nom">${esc(rotuloAnt)}</span><span class="val">sin datos</span></div>`;
+  const tarjetaVs=!anioAnt?'':tarjeta(`Contra ${anioAnt}`,
+    hayAnt
+      ? `Cuántos servicios por día en cada año.`+
+        (mismoLargo?` ${act.d} días en los dos.`
+          :` Van ${act.d} ${act.d===1?'día':'días'} este año contra ${ant.d} del anterior,
+             así que los totales no se pueden comparar derecho: mirá el ritmo por día.`)
+      : `No tenés servicios cargados de ${esc(rotuloAnt)}, así que no hay con qué comparar.`,
+    hayAnt?`<div class="bx-vs">
+      <div class="bx-col"><small>${esc(rotulo)}</small><b>${nf(act.porDia,1)}<i>/día</i></b>
+        <span>${nf(act.n)} servicios en ${act.d} ${act.d===1?'día':'días'}</span></div>
+      <div class="bx-col"><small>${esc(rotuloAnt)}</small><b>${nf(ant.porDia,1)}<i>/día</i></b>
+        <span>${nf(ant.n)} servicios en ${ant.d} ${ant.d===1?'día':'días'}</span></div>
+      <div class="bx-col ${difD>=0?'sube':'baja'}"><small>Diferencia</small>
+        <b>${signo(difD)}${nf(Math.abs(difD),1)}<i>/día</i></b>
+        <span>${pct===null?'':`${signo(difD)}${nf(Math.abs(pct),0)}% de ritmo`}${
+          mismoLargo?` · ${signo(dif)}${nf(Math.abs(dif))} servicios`:''}</span></div>
+    </div>`:'');
+
   const bloques=[];
   bloques.push(tarjeta('Tipo de servicio','',`<div class="hgraf">${barras(A.porTipo,SERVICIOS,'var(--cian)')}</div>`));
   if(Object.keys(A.porHora).length){
@@ -2992,7 +3058,9 @@ async function vistaBoxes(){
         <span class="nom">${s.nombre}</span><span class="guia"></span>
         <span class="val">${nf(A.porTipo[s.id]||0)}</span></div>`).join('')}
       <div class="totem-total"><span class="nom">Total</span><span class="val">${nf(A.n)}</span></div>
+      ${vs}
     </div>
+    ${tarjetaVs}
     ${bloques.join('')}
   </div>`;
 }
@@ -3500,7 +3568,7 @@ async function provVenc(){
   return S.provV;
 }
 const guardarProvV=()=>guardar('tienda:proveedores',S.provV);
-const VERSION='7.4';
+const VERSION='7.6';
 const DIAS_GRACIA=5;    // lo vencido se sigue viendo estos días
 const DIAS_AVISO=30;    // se marca lo que vence dentro de este plazo
 async function vencimientos(){
@@ -4436,14 +4504,29 @@ async function controlYPF(){
 async function copa(){
   if(!S.copa) S.copa=await leer('copa:elaion',{});
   const C=S.copa;
-  C.ops=C.ops||{}; C.lit=C.lit||{}; C.fuera=C.fuera||{}; C.nombres=C.nombres||{};
+  C.lit=C.lit||{}; C.fuera=C.fuera||{}; C.nombres=C.nombres||{}; C.meses=C.meses||{};
+  // la versión vieja guardaba un solo período: lo paso al mes que le corresponde
+  if(C.ops&&Object.keys(C.ops).length){
+    const prim=Object.values(C.ops).map(o=>o.desde).filter(Boolean).sort()[0];
+    const d=new Date(), ym=(prim||`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-01`).slice(0,7);
+    C.meses[ym]=C.meses[ym]||{ops:{}};
+    Object.entries(C.ops).forEach(([k,v])=>{ C.meses[ym].ops[k]=v; });
+    const F={}; Object.keys(C.fuera).forEach(k=>{ F[k.includes('|')&&k.split('|').length>2?k:ym+'|'+k]=C.fuera[k]; });
+    C.fuera=F;
+    delete C.ops;
+    await guardar('copa:elaion',C);
+  }
   return C;
 }
+const mesesCopa=C=>Object.keys(C.meses||{})
+  .filter(ym=>Object.keys((C.meses[ym]||{}).ops||{}).length).sort();
+const aniosCopa=C=>[...new Set(mesesCopa(C).map(ym=>ym.slice(0,4)))].sort();
+const opsMes=(C,ym)=>((C.meses||{})[ym]||{}).ops||{};
 const esElaion=d=>String(d||'').toUpperCase().includes('ELAION');
 // litros sin decimal cuando el número es redondo: 15 en vez de 15,0
 const nfL=v=>{const r=Math.round((Number(v)||0)*10)/10; return nf(r, r%1?1:0);};
 const claveProd=d=>String(d||'').toUpperCase().replace(/\s+/g,' ').trim();
-const llaveFuera=(id,det)=>id+'|'+claveProd(det);
+const llaveFuera=(ym,id,det)=>ym+'|'+id+'|'+claveProd(det);
 const nomLindo=s=>String(s||'').toLowerCase().replace(/\s+/g,' ').trim()
   .replace(/(^|[\s'-])([a-záéíóúñü])/g,(_,a,b)=>a+b.toUpperCase());
 const copaISO=s=>{ const m=String(s||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
@@ -4513,14 +4596,14 @@ function leerCopa(filas,nombreArch){
   return {id:id||base,nombre:nombre.trim()||base,desde,hasta,arch:nombreArch,items,ts:Date.now()};
 }
 
-function resumenCopa(op,C){
+function resumenCopa(op,C,ym){
   const r={litros:0,unidades:0,pesos:0,otrosU:0,otrosP:0,fueraU:0,fueraP:0,
            elaion:[],otros:[],sacados:[],alertas:[],dudosos:0};
   (op.items||[]).forEach(it=>{
     const uni=litrosDe(it.det,C), lit=uni==null?null:uni*it.cant;
     const fila={det:it.det,cant:it.cant,total:it.total,uni,lit};
     if(!esElaion(it.det)){ r.otrosU+=it.cant; r.otrosP+=it.total; r.otros.push(fila); return; }
-    if(C.fuera[llaveFuera(op.id,it.det)]){ r.fueraU+=it.cant; r.fueraP+=it.total; r.sacados.push(fila); return; }
+    if(C.fuera[llaveFuera(ym,op.id,it.det)]){ r.fueraU+=it.cant; r.fueraP+=it.total; r.sacados.push(fila); return; }
     r.unidades+=it.cant; r.pesos+=it.total;
     if(lit==null) r.dudosos+=it.cant; else r.litros+=lit;
     if(uni!=null&&uni>=4) r.alertas.push(fila);    // 4 litros para arriba: puede ser de boxes
@@ -4541,29 +4624,65 @@ function nombreCopa(op,C){
   if(!nombreFeo(op.nombre)) return op.nombre;
   return NOMBRES_COPA[op.id]||('Legajo '+op.id);
 }
-const rankingCopa=C=>Object.keys(C.ops).map(k=>({
-    k, op:Object.assign({},C.ops[k],{nombre:nombreCopa(C.ops[k],C)}), r:resumenCopa(C.ops[k],C)}))
-  .sort((a,b)=>b.r.litros-a.r.litros||b.r.unidades-a.r.unidades);
+
+/* --- el ranking de un mes, y el acumulado de un año --- */
+function rankingCopa(C,ym){
+  const O=opsMes(C,ym);
+  return Object.keys(O).map(k=>({k,ym,
+      op:Object.assign({},O[k],{nombre:nombreCopa(O[k],C)}), r:resumenCopa(O[k],C,ym)}))
+    .sort((a,b)=>b.r.litros-a.r.litros||b.r.unidades-a.r.unidades);
+}
+// junta renglones repetidos del mismo producto, para la ficha del año
+function juntarProd(lista){
+  const M={};
+  (lista||[]).forEach(it=>{
+    const k=claveProd(it.det);
+    const a=M[k]||(M[k]={det:it.det,cant:0,total:0,lit:0,uni:it.uni,sinLit:false});
+    a.cant+=it.cant; a.total+=it.total;
+    if(it.lit==null) a.sinLit=true; else a.lit+=it.lit;
+  });
+  return Object.values(M).map(x=>({...x,lit:(x.sinLit&&!x.lit)?null:x.lit}))
+    .sort((a,b)=>(b.lit||0)-(a.lit||0)||b.cant-a.cant);
+}
+function rankingAnio(C,anio){
+  const ms=mesesCopa(C).filter(ym=>ym.slice(0,4)===anio);
+  const acc={};
+  ms.forEach(ym=>rankingCopa(C,ym).forEach(x=>{
+    const a=acc[x.k]||(acc[x.k]={k:x.k,op:x.op,porMes:{},
+      r:{litros:0,unidades:0,pesos:0,otrosU:0,otrosP:0,fueraU:0,fueraP:0,dudosos:0,
+         elaion:[],otros:[],sacados:[],alertas:[]}});
+    a.op=x.op;                               // el nombre más nuevo manda
+    ['litros','unidades','pesos','otrosU','otrosP','fueraU','fueraP','dudosos']
+      .forEach(f=>a.r[f]+=x.r[f]);
+    ['elaion','otros','sacados'].forEach(f=>a.r[f]=a.r[f].concat(x.r[f]));
+    a.porMes[ym]=x.r.litros;
+  }));
+  Object.values(acc).forEach(a=>{
+    a.r.elaion=juntarProd(a.r.elaion); a.r.otros=juntarProd(a.r.otros); a.r.sacados=juntarProd(a.r.sacados);
+  });
+  return {meses:ms,filas:Object.values(acc).sort((a,b)=>b.r.litros-a.r.litros||b.r.unidades-a.r.unidades)};
+}
 
 const rangoCopa=o=>o.desde?copaDMY(o.desde)+(o.hasta&&o.hasta!==o.desde?' al '+copaDMY(o.hasta):''):'sin fecha';
 
 // los reportes se sacan del 1 a la fecha: si uno vino de otro rango hay que avisar
-function desparejosCopa(C){
+function desparejosCopa(C,ym){
   const g={};
-  Object.values(C.ops).forEach(o=>{ const k=(o.desde||'')+'|'+(o.hasta||'');
-    (g[k]=g[k]||{rango:rangoCopa(o),quienes:[]}).quienes.push(o.nombre); });
+  Object.values(opsMes(C,ym)).forEach(o=>{ const k=(o.desde||'')+'|'+(o.hasta||'');
+    (g[k]=g[k]||{rango:rangoCopa(o),quienes:[]}).quienes.push(nombreCopa(o,C)); });
   const ks=Object.keys(g);
   return ks.length>1?ks.map(k=>g[k]).sort((a,b)=>b.quienes.length-a.quienes.length):null;
 }
 
-function periodoCopa(C){
+function periodoCopa(C,meses){
   const ds=[],hs=[];
-  Object.values(C.ops).forEach(o=>{ if(o.desde)ds.push(o.desde); if(o.hasta||o.desde)hs.push(o.hasta||o.desde); });
+  (meses||[]).forEach(ym=>Object.values(opsMes(C,ym)).forEach(o=>{
+    if(o.desde)ds.push(o.desde); if(o.hasta||o.desde)hs.push(o.hasta||o.desde); }));
   if(!ds.length) return null;
   const desde=ds.sort()[0], hasta=hs.sort().slice(-1)[0];
   const dias=Math.max(1,Math.round((new Date(hasta+'T00:00')-new Date(desde+'T00:00'))/86400000)+1);
-  const ym=desde.slice(0,7), delMes=diasDelMes(ym);
-  return {desde,hasta,dias,ym,delMes};
+  const ym=desde.slice(0,7);
+  return {desde,hasta,dias,ym,delMes:diasDelMes(ym)};
 }
 
 // litros por día y a dónde llegamos si sigue este ritmo
@@ -4575,69 +4694,115 @@ function proyeccionCopa(litros,pesos,P){
 }
 
 /* detalle por producto: unidades, litros, plata y precio por litro */
-function productosCopa(C){
+function productosCopa(C,meses){
   const P={};
-  Object.values(C.ops).forEach(op=>{
+  (meses||[]).forEach(ym=>Object.values(opsMes(C,ym)).forEach(op=>{
     (op.items||[]).forEach(it=>{
       if(!esElaion(it.det)) return;
-      if(C.fuera[llaveFuera(op.id,it.det)]) return;
+      if(C.fuera[llaveFuera(ym,op.id,it.det)]) return;
       const k=claveProd(it.det), uni=litrosDe(it.det,C);
       P[k]=P[k]||{det:it.det,uni,cant:0,lit:0,total:0,sinLit:false};
       P[k].cant+=it.cant; P[k].total+=it.total;
       if(uni==null) P[k].sinLit=true; else P[k].lit+=uni*it.cant;
     });
-  });
+  }));
   return Object.values(P).sort((a,b)=>b.lit-a.lit||b.cant-a.cant);
+}
+
+/* --- qué período se está mirando: un mes, o todo un año --- */
+function selCopa(C){
+  const ms=mesesCopa(C);
+  if(!ms.length) return null;
+  const validos=ms.concat(aniosCopa(C).map(a=>'a:'+a));
+  let sel=S.copaSelMes;
+  if(!sel||!validos.includes(sel)) sel=ms[ms.length-1];
+  return sel;
+}
+function datosCopa(C,sel){
+  if(String(sel).startsWith('a:')){
+    const anio=sel.slice(2), {meses,filas}=rankingAnio(C,anio);
+    return {filas,meses,esAnio:true,anio,rotulo:'Año '+anio};
+  }
+  return {filas:rankingCopa(C,sel),meses:[sel],esAnio:false,ym:sel,rotulo:nombreMes(sel)};
+}
+function selectorCopa(C,sel,id){
+  const ms=mesesCopa(C), as=aniosCopa(C);
+  if(ms.length<2&&as.length<2&&!(ms.length&&as.length)) return '';
+  return `<div class="filtro"><span class="et">Período</span>
+    <select id="${id}">
+      ${ms.slice().reverse().map(ym=>`<option value="${ym}"${sel===ym?' selected':''}>${nombreMes(ym)}</option>`).join('')}
+      ${as.slice().reverse().map(a=>`<option value="a:${a}"${sel==='a:'+a?' selected':''}>Todo ${a}</option>`).join('')}
+    </select></div>`;
 }
 
 /* ---------- Copa Elaion · Administración → Ventas ---------- */
 async function tabCopa(){
-  const C=await copa(), R=rankingCopa(C), P=periodoCopa(C), prev=S.copaPrevia, desp=desparejosCopa(C);
+  const C=await copa(), prev=S.copaPrevia;
+  const sel=selCopa(C);
+  const carga=`<div class="aviso">Un Excel por vendedor: el reporte <strong>Ventas Analítica por Rubro</strong> de DEBO,
+      filtrado por operario. Cada reporte entra en <strong>el mes de su fecha</strong>, así la competencia se puede
+      seguir todo el año. Al ranking suma <strong>solo lo que dice ELAION</strong>.
+      Mandá todos los reportes juntos, no hay tope. Si un archivo viene sin ventas, ese vendedor entra igual con 0.
+      Volver a subir el mismo vendedor del mismo mes <strong>reemplaza</strong> lo anterior, no lo suma.</div>
+
+    <div class="tarjeta">
+      <h2>Cargar los reportes</h2>
+      <label class="archivo"><strong>Elegir archivos</strong><small>.xlsx · uno por vendedor, seleccionalos a todos juntos</small>
+        <input type="file" id="cp-arch" accept=".xlsx,.xls" multiple></label>
+      ${prev?(prev.error
+        ? `<div class="aviso mal" style="margin-top:11px">${esc(prev.error).replace(/\n/g,'<br>')}</div>`
+        : `${(prev.fallos||[]).length?`<div class="aviso mal" style="margin-top:11px">${
+            prev.fallos.map(esc).join('<br>')}</div>`:''}
+          <div class="aviso bien" style="margin-top:11px">${prev.lista.map(x=>{
+            const rr=resumenCopa(x,C,(x.desde||'').slice(0,7));
+            return `<strong>${esc(nombreCopa(x,C))}</strong> · ${esc(rangoCopa(x))} · `+
+              (x.items.length?`${nf(rr.unidades)} u de Elaion · ${nfL(rr.litros)} L`
+                             :`sin ventas en el período, entra con 0`);
+          }).join('<br>')}</div>
+          <button class="btn" id="cp-guardar">Guardar ${prev.lista.length===1?'el reporte':'los '+prev.lista.length+' reportes'}</button>`
+        ):''}
+    </div>`;
+
+  if(!sel) return carga;
+
+  const D=datosCopa(C,sel), R=D.filas, P=periodoCopa(C,D.meses);
+  const desp=D.esAnio?null:desparejosCopa(C,sel);
   let tl=0,tu=0,tp=0,ou=0,op_=0; const alertas=[];
-  R.forEach(x=>{ tl+=x.r.litros; tu+=x.r.unidades; tp+=x.r.pesos; ou+=x.r.otrosU; op_+=x.r.otrosP;
-    x.r.alertas.forEach(a=>alertas.push({op:x.op,a})); });
-  const py=proyeccionCopa(tl,tp,P);
-  const prods=productosCopa(C);
+  R.forEach(x=>{ tl+=x.r.litros; tu+=x.r.unidades; tp+=x.r.pesos; ou+=x.r.otrosU; op_+=x.r.otrosP; });
+  D.meses.forEach(ym=>rankingCopa(C,ym).forEach(x=>
+    x.r.alertas.forEach(a=>alertas.push({ym,op:x.op,a}))));
+  const py=D.esAnio?null:proyeccionCopa(tl,tp,P);
+  const prods=productosCopa(C,D.meses);
 
   // productos Elaion a los que no les pude sacar los litros
   const sinLit={};
-  Object.values(C.ops).forEach(o=>(o.items||[]).forEach(it=>{
+  D.meses.forEach(ym=>Object.values(opsMes(C,ym)).forEach(o=>(o.items||[]).forEach(it=>{
     if(!esElaion(it.det)||litrosDe(it.det,C)!=null) return;
-    const k=claveProd(it.det); sinLit[k]=sinLit[k]||{det:it.det,cant:0}; sinLit[k].cant+=it.cant; }));
+    const k=claveProd(it.det); sinLit[k]=sinLit[k]||{det:it.det,cant:0}; sinLit[k].cant+=it.cant; })));
   const ksSin=Object.keys(sinLit);
+  const sacados=[];
+  D.meses.forEach(ym=>rankingCopa(C,ym).forEach(x=>
+    x.r.sacados.forEach(s=>sacados.push({ym,op:x.op,s}))));
 
-  return `<div class="aviso">Un Excel por vendedor: el reporte <strong>Ventas Analítica por Rubro</strong> de DEBO,
-    filtrado por operario. Si el archivo se llama <strong>109-Cristian.xlsx</strong> uso ese nombre de pila.
-    Al ranking suma <strong>solo lo que dice ELAION</strong>; el resto queda en la ficha de cada uno como otras ventas.
-    Mandá <strong>todos los reportes juntos</strong>, no hay tope: si son 9, los 9 de una.
-    Si un archivo viene sin ventas, ese vendedor entra igual con 0.
-    Volver a subir el mismo operario <strong>reemplaza</strong> lo anterior, no lo suma.</div>
+  return `${carga}
+
+  ${selectorCopa(C,sel,'cp-mes')}
 
   <div class="tarjeta">
-    <h2>Cargar los reportes</h2>
-    <label class="archivo"><strong>Elegir archivos</strong><small>.xlsx · uno por vendedor, seleccionalos a todos juntos</small>
-      <input type="file" id="cp-arch" accept=".xlsx,.xls" multiple></label>
-    ${prev?(prev.error
-      ? `<div class="aviso mal" style="margin-top:11px">${esc(prev.error).replace(/\n/g,'<br>')}</div>`
-      : `${(prev.fallos||[]).length?`<div class="aviso mal" style="margin-top:11px">${
-          prev.fallos.map(esc).join('<br>')}</div>`:''}
-        <div class="aviso bien" style="margin-top:11px">${prev.lista.map(x=>{
-          const rr=resumenCopa(x,C);
-          return `<strong>${esc(x.nombre)}</strong> · ${esc(rangoCopa(x))} · `+
-            (x.items.length?`${nf(rr.unidades)} u de Elaion · ${nfL(rr.litros)} L`
-                           :`sin ventas en el período, entra con 0`);
-        }).join('<br>')}</div>
-        <button class="btn" id="cp-guardar">Guardar ${prev.lista.length===1?'el reporte':'los '+prev.lista.length+' reportes'}</button>`
-      ):''}
+    <h2>Reportes de ${esc(D.rotulo)}</h2>
     ${R.length?`<div class="copa-chips">${R.map(x=>
-      `<span class="copa-chip"><b>${esc(x.op.nombre)}</b><small>${esc(rangoCopa(x.op))}</small>
+      `<span class="copa-chip"><b>${esc(x.op.nombre)}</b><small>${esc(D.esAnio
+          ? Object.keys(x.porMes||{}).length+' meses'
+          : rangoCopa(x.op))}</small>
         <button class="x" data-cpnom="${esc(x.k)}" title="Corregir el nombre">✎</button>
-        <button class="x" data-cpdel="${esc(x.k)}" title="Sacar a ${esc(x.op.nombre)}">×</button></span>`).join('')}
-      <button class="btn sec" id="cp-limpiar">Borrar todo</button></div>`:''}
-    ${P?`<p class="copa-pie">Reporte cargado: <strong>del ${copaDMY(P.desde)} al ${copaDMY(P.hasta)}</strong>
-      · ${P.dias} ${P.dias===1?'día':'días'} de ${nombreMes(P.ym)} · ${R.length} ${R.length===1?'vendedor':'vendedores'}.</p>`:''}
-    ${R.some(x=>nombreFeo(C.ops[x.k].nombre)&&!C.nombres[x.k]&&!NOMBRES_COPA[x.k])?`<div class="aviso mal" style="margin-top:11px">
-      <strong>Hay vendedores sin nombre.</strong> Tocá el lápiz de cada uno y escribilo, o volvé a subir ese reporte.</div>`:''}
+        ${D.esAnio?'':`<button class="x" data-cpdel="${esc(x.k)}" data-cpym="${esc(sel)}" title="Sacar a ${esc(x.op.nombre)}">×</button>`}</span>`).join('')}
+      ${D.esAnio?'':`<button class="btn sec" id="cp-limpiar" data-cpym="${esc(sel)}">Borrar el mes</button>`}</div>`
+      :`<p class="sub">Sin reportes en este período.</p>`}
+    ${P?`<p class="copa-pie">${D.esAnio?`Del ${copaDMY(P.desde)} al ${copaDMY(P.hasta)} · ${D.meses.length} ${D.meses.length===1?'mes':'meses'}`
+        :`Reporte cargado: <strong>del ${copaDMY(P.desde)} al ${copaDMY(P.hasta)}</strong> · ${P.dias} ${P.dias===1?'día':'días'} de ${nombreMes(P.ym)}`}
+      · ${R.length} ${R.length===1?'vendedor':'vendedores'}.</p>`:''}
+    ${R.some(x=>nombreFeo(x.op.nombre)&&!C.nombres[x.k]&&!NOMBRES_COPA[x.k])?`<div class="aviso mal" style="margin-top:11px">
+      <strong>Hay vendedores sin nombre.</strong> Tocá el lápiz de cada uno y escribilo.</div>`:''}
     ${desp?`<div class="aviso mal" style="margin-top:11px"><strong>Ojo: los archivos no son del mismo período.</strong><br>
       ${desp.map(g=>`${esc(g.rango)}: ${g.quienes.map(esc).join(', ')}`).join('<br>')}<br>
       Volvé a bajar de DEBO los que estén mal y subilos de nuevo.</div>`:''}
@@ -4646,41 +4811,44 @@ async function tabCopa(){
   ${alertas.length?`<div class="tarjeta">
     <h2>Revisar: envases de 4 litros o más</h2>
     <p class="sub">Los bidones grandes suelen salir de boxes, no de playa. Fijate cada uno y sacalo si no le corresponde al vendedor.</p>
-    <div class="scroll"><table><thead><tr><th>Vendedor</th><th>Producto</th><th class="num">Unidades</th>
-      <th class="num">Litros</th><th></th></tr></thead><tbody>
-      ${alertas.map(({op,a})=>`<tr>
+    <div class="scroll"><table><thead><tr>${D.esAnio?'<th>Mes</th>':''}<th>Vendedor</th><th>Producto</th>
+      <th class="num">Unidades</th><th class="num">Litros</th><th></th></tr></thead><tbody>
+      ${alertas.map(({ym,op,a})=>`<tr>
+        ${D.esAnio?`<td>${esc(nombreMes(ym))}</td>`:''}
         <td>${esc(op.nombre)}</td><td>${esc(a.det)}</td>
         <td class="num">${nf(a.cant)}</td><td class="num">${nfL(a.lit)} L</td>
-        <td><button class="btn sec copa-mini" data-cpfuera="${esc(llaveFuera(op.id,a.det))}">No cuenta</button></td>
+        <td><button class="btn sec copa-mini" data-cpfuera="${esc(llaveFuera(ym,op.id,a.det))}">No cuenta</button></td>
       </tr>`).join('')}
     </tbody></table></div></div>`:''}
 
-  ${R.some(x=>x.r.sacados.length)?`<div class="tarjeta">
+  ${sacados.length?`<div class="tarjeta">
     <h2>Sacados del ranking</h2>
-    <div class="scroll"><table><thead><tr><th>Vendedor</th><th>Producto</th><th class="num">Unidades</th>
-      <th class="num">Plata</th><th></th></tr></thead><tbody>
-      ${R.flatMap(x=>x.r.sacados.map(s=>`<tr>
-        <td>${esc(x.op.nombre)}</td><td>${esc(s.det)}</td><td class="num">${nf(s.cant)}</td>
+    <div class="scroll"><table><thead><tr>${D.esAnio?'<th>Mes</th>':''}<th>Vendedor</th><th>Producto</th>
+      <th class="num">Unidades</th><th class="num">Plata</th><th></th></tr></thead><tbody>
+      ${sacados.map(({ym,op,s})=>`<tr>
+        ${D.esAnio?`<td>${esc(nombreMes(ym))}</td>`:''}
+        <td>${esc(op.nombre)}</td><td>${esc(s.det)}</td><td class="num">${nf(s.cant)}</td>
         <td class="num">$ ${nf(s.total)}</td>
-        <td><button class="btn sec copa-mini" data-cpdentro="${esc(llaveFuera(x.op.id,s.det))}">Volver a contar</button></td>
-      </tr>`)).join('')}
+        <td><button class="btn sec copa-mini" data-cpdentro="${esc(llaveFuera(ym,op.id,s.det))}">Volver a contar</button></td>
+      </tr>`).join('')}
     </tbody></table></div></div>`:''}
 
   ${R.length?`<div class="tarjeta">
     <h2>Cómo venimos</h2>
-    <p class="sub">${P?`Del ${copaDMY(P.desde)} al ${copaDMY(P.hasta)} · ${P.dias} ${P.dias===1?'día':'días'} de ${nombreMes(P.ym)}`:''}</p>
+    <p class="sub">${esc(D.rotulo)}${P?` · del ${copaDMY(P.desde)} al ${copaDMY(P.hasta)}`:''}</p>
     <div class="copa-tiles">
       ${copaTile(nfL(tl),'L','Litros Elaion',true)}
       ${copaTile(nf(tu),'u','Unidades Elaion')}
       ${copaTile('$ '+nf(tp),'','Facturado Elaion')}
-      ${copaTile(py?'$ '+nf(py.precio):'—','/L','Precio por litro')}
-      ${copaTile(py?nfL(py.porDia):'—','L/día','Ritmo de venta')}
-      ${copaTile(py?nf(py.litros,0):'—','L','Proyección del mes',true)}
+      ${copaTile(tl?'$ '+nf(tp/tl):'—','/L','Precio por litro')}
+      ${py?copaTile(nfL(py.porDia),'L/día','Ritmo de venta'):''}
+      ${py?copaTile(nf(py.litros,0),'L','Proyección del mes',true):''}
     </div>
     ${py?`<p class="copa-pie">Si siguen a este ritmo, el mes cierra en <strong>${nf(py.litros,0)} litros</strong>
       y <strong>$ ${nf(py.pesos,0)}</strong> de Elaion en playa
       (${nfL(py.porDia)} L y $ ${nf(py.platDia,0)} por día, sobre ${P.delMes} días).
-      ${ou?`Aparte vendieron ${nf(ou)} unidades de otras marcas por $ ${nf(op_)}, que no entran en la copa.`:''}</p>`:''}
+      ${ou?`Aparte vendieron ${nf(ou)} unidades de otras marcas por $ ${nf(op_)}, que no entran en la copa.`:''}</p>`
+      :ou?`<p class="copa-pie">Aparte vendieron ${nf(ou)} unidades de otras marcas por $ ${nf(op_)}, que no entran en la copa.</p>`:''}
   </div>`:''}
 
   ${prods.length?`<div class="tarjeta">
@@ -4710,7 +4878,7 @@ async function tabCopa(){
           data-cplit="${esc(k)}" placeholder="litros"></td></tr>`).join('')}
     </tbody></table></div></div>`:''}
 
-  ${R.length?`<div class="tarjeta"><h2>Ranking</h2>${tablaCopa(R,C)}</div>`:''}`;
+  ${R.length?`<div class="tarjeta"><h2>Ranking de ${esc(D.rotulo)}</h2>${tablaCopa(R,C)}</div>`:''}`;
 }
 const copaTile=(v,u,t,d)=>`<div class="copa-tile${d?' fuerte':''}">
   <b>${v}${u?`<i>${u}</i>`:''}</b><small>${t}</small></div>`;
@@ -4735,13 +4903,15 @@ function tablaCopa(R,C,playa){
 
 /* ---------- Copa Elaion · lo que ven los chicos en Playa ---------- */
 async function vistaCopa(){
-  const C=await copa(), R=rankingCopa(C), P=periodoCopa(C);
-  if(!R.length) return `<div class="envoltorio"><div class="tarjeta">
+  const C=await copa();
+  const sel=selCopa(C);
+  if(!sel) return `<div class="envoltorio"><div class="tarjeta">
     <h2>Copa Elaion</h2><p class="sub">Todavía no hay reportes cargados.
     Se cargan en Administración → Ventas → Copa Elaion.</p></div></div>`;
+  const D=datosCopa(C,sel), R=D.filas, P=periodoCopa(C,D.meses);
   let tl=0; R.forEach(x=>tl+=x.r.litros);
-  const py=proyeccionCopa(tl,0,P);
-  const sel=R.find(x=>x.k===S.copaSel);
+  const py=D.esAnio?null:proyeccionCopa(tl,0,P);
+  const elegido=R.find(x=>x.k===S.copaSel);
   const podio=[1,0,2].map(i=>{ const x=R[i]; if(!x) return '';
     return `<div class="copa-lugar l${i+1}"><div class="pu">${i+1}º</div>
       <div class="nm">${esc(x.op.nombre)}</div>
@@ -4749,20 +4919,48 @@ async function vistaCopa(){
       <div class="sb">${nf(x.r.unidades)} ${x.r.unidades===1?'envase':'envases'}</div></div>`;}).join('');
 
   return `<div class="envoltorio">
+    ${selectorCopa(C,sel,'cpv-mes')}
     <div class="tarjeta">
-      <h2>Copa Elaion</h2>
+      <h2>Copa Elaion · ${esc(D.rotulo)}</h2>
       <p class="sub">Gana el que más <strong>litros de Elaion</strong> vende.
-        ${P?`Ventas <strong>del ${copaDMY(P.desde)} al ${copaDMY(P.hasta)}</strong> de ${nombreMes(P.ym)}`:''}
-        ${py?` · entre todos van ${nfL(tl)} L, a ${nfL(py.porDia)} L por día.`:''}</p>
+        ${P?(D.esAnio?`Del ${copaDMY(P.desde)} al ${copaDMY(P.hasta)}`
+           :`Ventas <strong>del ${copaDMY(P.desde)} al ${copaDMY(P.hasta)}</strong> de ${nombreMes(P.ym)}`):''}
+        ${py?` · entre todos van ${nfL(tl)} L, a ${nfL(py.porDia)} L por día.`
+            :` · entre todos van ${nfL(tl)} L.`}</p>
       <div class="copa-podio">${podio}</div>
       ${tablaCopa(R,C,true)}
       <p class="copa-pie">Tocá tu nombre para ver el detalle de lo que vendiste.</p>
     </div>
-    ${sel?fichaCopa(sel):''}
+    ${elegido?fichaCopa(elegido,C,D):''}
+    ${D.esAnio?evolucionCopa(C,D):''}
   </div>`;
 }
 
-function fichaCopa(x){
+/* mes por mes: cómo viene cada uno a lo largo del año */
+function evolucionCopa(C,D){
+  const ms=D.meses;
+  if(ms.length<2) return '';
+  const campeon={}; ms.forEach(ym=>{ const r=rankingCopa(C,ym); if(r.length) campeon[ym]=r[0]; });
+  return `<div class="tarjeta">
+    <h2>Mes a mes</h2>
+    <p class="sub">Litros de Elaion de cada vendedor, mes por mes. El ganador de cada mes va marcado.</p>
+    <div class="scroll"><table class="copa-tabla"><thead><tr><th>Vendedor</th>
+      ${ms.map(ym=>`<th class="num">${esc(MESES_L[Number(ym.slice(5,7))-1].slice(0,3))}</th>`).join('')}
+      <th class="num">Total</th></tr></thead><tbody>
+      ${D.filas.map(x=>`<tr><td><strong>${esc(x.op.nombre)}</strong></td>
+        ${ms.map(ym=>{ const v=(x.porMes||{})[ym];
+          const gano=campeon[ym]&&campeon[ym].k===x.k&&v;
+          return `<td class="num${gano?' copa-gano':''}">${v==null?'·':nfL(v)}</td>`;}).join('')}
+        <td class="num"><strong style="color:var(--cian-suave)">${nfL(x.r.litros)}</strong></td></tr>`).join('')}
+      <tr class="copa-total"><td>Total del mes</td>
+        ${ms.map(ym=>{ let t=0; rankingCopa(C,ym).forEach(y=>t+=y.r.litros);
+          return `<td class="num">${nfL(t)}</td>`;}).join('')}
+        <td class="num">${nfL(D.filas.reduce((a,x)=>a+x.r.litros,0))}</td></tr>
+    </tbody></table></div>
+  </div>`;
+}
+
+function fichaCopa(x,C,D){
   const r=x.r;
   // sin plata: esta vista la ven los chicos
   const lista=(tit,arr,conLit,tu,tlit,nota)=>`<div class="copa-col">
@@ -4773,9 +4971,12 @@ function fichaCopa(x){
       <tr class="copa-total"><td>Total</td><td class="num">${nf(tu)} u</td>
         ${conLit?`<td class="num">${nfL(tlit)} L</td>`:''}</tr>
     </tbody></table></div>`:`<p class="sub">Sin ventas.</p>`}</div>`;
+  const mesAMes=(D&&D.esAnio&&x.porMes)?`<p class="copa-pie">Mes a mes: ${
+    D.meses.map(ym=>`${nombreMes(ym).split(' ')[0]} ${nfL(x.porMes[ym]||0)} L`).join(' · ')}</p>`:'';
   return `<div class="tarjeta">
     <h2>${esc(x.op.nombre)}</h2>
-    <p class="sub">Legajo ${esc(x.op.id)} · ventas del ${esc(rangoCopa(x.op))}</p>
+    <p class="sub">Legajo ${esc(x.op.id)} · ${D&&D.esAnio?esc(D.rotulo):'ventas del '+esc(rangoCopa(x.op))}</p>
+    ${mesAMes}
     <div class="copa-dos">
       ${lista('Elaion · cuenta para la copa',r.elaion,true,r.unidades,r.litros)}
       ${lista('Otras ventas · no suman',r.otros,false,r.otrosU,0,
@@ -9318,31 +9519,44 @@ function conectar(){
   const cpG=q('#cp-guardar');
   if(cpG) cpG.onclick=async()=>{
     const C=await copa();
-    S.copaPrevia.lista.forEach(op=>{ C.ops[op.id]=op; });   // reemplaza, no suma
+    const meses=new Set();
+    S.copaPrevia.lista.forEach(op=>{            // cada reporte va al mes de su fecha
+      const d=new Date();
+      const ym=(op.desde||`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-01`).slice(0,7);
+      C.meses[ym]=C.meses[ym]||{ops:{}};
+      C.meses[ym].ops[op.id]=op;                // reemplaza, no suma
+      meses.add(ym);
+    });
     const n=S.copaPrevia.lista.length;
     if(await guardar('copa:elaion',C)){
       S.copa=C; S.copaPrevia=null;
+      S.copaSelMes=[...meses].sort().pop();
       toast(n===1?'Reporte guardado':`${n} reportes guardados`); await render();
     }
   };
+  const cpM=q('#cp-mes'), cpvM=q('#cpv-mes');
+  [cpM,cpvM].forEach(sl=>{ if(sl) sl.onchange=async()=>{ S.copaSelMes=sl.value; S.copaSel=null; await render(); }; });
   document.querySelectorAll('#app [data-cpnom]').forEach(b=>b.onclick=async()=>{
-    const C=await copa(), k=b.dataset.cpnom, op=C.ops[k]; if(!op) return;
+    const C=await copa(), k=b.dataset.cpnom;
+    const op=mesesCopa(C).map(ym=>opsMes(C,ym)[k]).filter(Boolean).pop(); if(!op) return;
     const v=prompt('Nombre del vendedor (legajo '+k+')',nombreCopa(op,C));
     if(v===null) return;
     if(v.trim()) C.nombres[k]=v.trim(); else delete C.nombres[k];
     if(await guardar('copa:elaion',C)){ S.copa=C; toast('Nombre guardado'); await render(); }
   });
   document.querySelectorAll('#app [data-cpdel]').forEach(b=>b.onclick=async()=>{
-    const C=await copa(), k=b.dataset.cpdel;
-    if(!confirm(`¿Sacar a ${(C.ops[k]||{}).nombre||k} de la copa?`)) return;
-    delete C.ops[k]; if(S.copaSel===k) S.copaSel=null;
+    const C=await copa(), k=b.dataset.cpdel, ym=b.dataset.cpym;
+    const O=opsMes(C,ym); if(!O[k]) return;
+    if(!confirm(`¿Sacar a ${nombreCopa(O[k],C)} de ${nombreMes(ym)}?`)) return;
+    delete O[k]; if(S.copaSel===k) S.copaSel=null;
     if(await guardar('copa:elaion',C)){ S.copa=C; toast('Listo'); await render(); }
   });
   const cpL=q('#cp-limpiar');
   if(cpL) cpL.onclick=async()=>{
-    if(!confirm('¿Borrar todos los reportes cargados de la copa?')) return;
-    const C=await copa(); C.ops={}; S.copaSel=null;
-    if(await guardar('copa:elaion',C)){ S.copa=C; toast('Borrado'); await render(); }
+    const ym=cpL.dataset.cpym;
+    if(!confirm(`¿Borrar todos los reportes de ${nombreMes(ym)}? Los otros meses quedan como están.`)) return;
+    const C=await copa(); delete C.meses[ym]; S.copaSel=null; S.copaSelMes=null;
+    if(await guardar('copa:elaion',C)){ S.copa=C; toast('Mes borrado'); await render(); }
   };
   document.querySelectorAll('#app [data-cpfuera]').forEach(b=>b.onclick=async()=>{
     const C=await copa(); C.fuera[b.dataset.cpfuera]=true;
