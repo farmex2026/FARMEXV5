@@ -3226,7 +3226,8 @@ async function ventasLibre(anio,trim,hasta){
     x.unidades=m.unidades;
     x.uFuente=m.fuente;
     x.combos=Number(C[x.ym])||0;
-    x.sueltos=await ventaCafeComida(x.ym);
+    const cc=await ventaCafeComida(x.ym);
+    x.sueltos=cc.u; x.ccFuente=cc.fuente;
     if(dia&&x===por[por.length-1]){
       const uu=await unidadesHastaDia(x.ym,dia); if(uu.hay) x.unidades=uu.u;
       const cc=await combosHastaDia(x.ym,dia);   if(cc.hay) x.combos=cc.n;
@@ -3573,7 +3574,7 @@ async function provVenc(){
   return S.provV;
 }
 const guardarProvV=()=>guardar('tienda:proveedores',S.provV);
-const VERSION='8.0';
+const VERSION='8.1';
 const DIAS_GRACIA=5;    // lo vencido se sigue viendo estos días
 const DIAS_AVISO=30;    // se marca lo que vence dentro de este plazo
 async function vencimientos(){
@@ -6930,7 +6931,8 @@ function bloqueDatosLibre(d,v){
       <td class="num">${p.diesel?nf((p.ind||0)/p.diesel*100,1)+' %':'—'}</td>
       <td class="num">${p.unidades?nf(p.unidades):'—'}</td>
       <td class="num">${p.combos?nf(p.combos):'—'}</td>
-      <td class="num">${p.sueltos?nf(p.sueltos):'—'}</td></tr>`).join('');
+      <td class="num"${p.ccFuente==='turnos'?' title="Sale de los cierres por turno: ese mes todavía no está cargado en Tienda Full y el número puede venir de más"':''}>${
+        p.sueltos?nf(p.sueltos)+(p.ccFuente==='turnos'?' <span style="color:var(--alerta)">*</span>':''):'—'}</td></tr>`).join('');
 
   const faltan=mano.filter(({f})=>f.real===''||f.real===null).length;
   return `<details class="lb-plega"${S.libreDatosAbierto?' open':''} id="lb-datos">
@@ -6952,6 +6954,9 @@ function bloqueDatosLibre(d,v){
           <td class="num">${nf(v.unidades)}</td><td class="num">${nf(v.combos)}</td>
           <td class="num">${nf(v.sueltos)}</td></tr></tfoot>
       </table>
+      ${v.por.some(p=>p.ccFuente==='turnos')?`<p class="sub" style="margin:7px 0 0;font-size:11px;color:var(--alerta)">
+        * Las unidades de comida y café de ese mes salen de los cierres por turno, porque el mes todavía
+        no está cargado en Tienda Full. Ahí el número suele dar de más: cargá el mes y se corrige solo.</p>`:''}
       ${auto.length?`<div class="lb-cmp">${auto.map(({f,a})=>{
         const nuevo=val(a), act=Number(f.real);
         const igual=isFinite(act)&&Math.abs(act-nuevo)<0.05;
@@ -7049,16 +7054,17 @@ async function fechaFuente(concepto,ym){
   }
   return '';
 }
+// manda el mes de Tienda Full: sumar los cierres por turno daba de más.
+// solo si ese mes no está cargado se cae a los turnos, y queda marcado.
 async function ventaCafeComida(ym){
+  const m=await leer(`tienda:mes:${ym}`,null);
+  if(m&&m.rubro) return {u:RUBROS_CC.reduce((a,r)=>a+(Number(m.rubro[r])||0),0),fuente:'mes'};
   const ops=await leer(`ops:tienda:${ym}`,{});
   let u=0, hay=false;
   Object.values(ops).forEach(dia=>Object.values(dia||{}).forEach(t=>{
     RUBROS_CC.forEach(r=>{ const v=Number((t&&t.rubro||{})[r])||0; if(v){ u+=v; hay=true; } });
   }));
-  if(hay) return u;
-  const m=await leer(`tienda:mes:${ym}`,null);
-  if(m) return RUBROS_CC.reduce((a,r)=>a+(Number((m.rubro||{})[r])||0),0);
-  return 0;
+  return hay?{u,fuente:'turnos'}:{u:0,fuente:'vacio'};
 }
 
 async function panelPlata(anio,mes,delMes,sec){
@@ -7066,7 +7072,7 @@ async function panelPlata(anio,mes,delMes,sec){
   const gente=Math.max(1,Number(S.plataGente[sec])||1);
   const P=await cargarPlata(anio,mes), ed=S.plataEdit;
   const PREMIOS=PREMIOS_SEC[sec]||PREMIOS_SEC.playa;
-  const ccMes=await ventaCafeComida(`${anio}-${mes}`);
+  const ccMes=(await ventaCafeComida(`${anio}-${mes}`)).u;
   const tope=Number(P.tope)||200000;
   let total=0, topeMin=0, topeMax=0;
   const filas=PREMIOS.map(p=>{
