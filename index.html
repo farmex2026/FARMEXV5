@@ -633,6 +633,11 @@ tr.pl-min td{background:rgba(34,227,245,.06)}
 .copa-fila{cursor:pointer}
 .copa-fila:hover td{background:rgba(34,227,245,.07)}
 .copa-tabla tr.sel td{background:rgba(34,227,245,.13)}
+.copa-pts{color:#E8BE52;font-size:15px}
+.copa-listo td{opacity:.72}
+.copa-listo .copa-pts{color:#3DE0A0}
+.copa-ptschip{display:inline-block;margin-top:6px;padding:2px 10px;border-radius:999px;
+  background:rgba(232,190,82,.14);color:#E8BE52;font-size:11.5px;font-weight:600}
 .copa-gano{position:relative;font-weight:700;color:#E8BE52}
 .copa-gano::after{content:"★";font-size:9px;margin-left:3px;vertical-align:super}
 .copa-total td{border-top:1px solid var(--linea);font-weight:600;color:var(--cian-suave)}
@@ -3568,7 +3573,7 @@ async function provVenc(){
   return S.provV;
 }
 const guardarProvV=()=>guardar('tienda:proveedores',S.provV);
-const VERSION='7.6';
+const VERSION='8.0';
 const DIAS_GRACIA=5;    // lo vencido se sigue viendo estos días
 const DIAS_AVISO=30;    // se marca lo que vence dentro de este plazo
 async function vencimientos(){
@@ -4504,7 +4509,7 @@ async function controlYPF(){
 async function copa(){
   if(!S.copa) S.copa=await leer('copa:elaion',{});
   const C=S.copa;
-  C.lit=C.lit||{}; C.fuera=C.fuera||{}; C.nombres=C.nombres||{}; C.meses=C.meses||{};
+  C.lit=C.lit||{}; C.fuera=C.fuera||{}; C.nombres=C.nombres||{}; C.meses=C.meses||{}; C.canjes=C.canjes||{};
   // la versión vieja guardaba un solo período: lo paso al mes que le corresponde
   if(C.ops&&Object.keys(C.ops).length){
     const prim=Object.values(C.ops).map(o=>o.desde).filter(Boolean).sort()[0];
@@ -4878,7 +4883,32 @@ async function tabCopa(){
           data-cplit="${esc(k)}" placeholder="litros"></td></tr>`).join('')}
     </tbody></table></div></div>`:''}
 
-  ${R.length?`<div class="tarjeta"><h2>Ranking de ${esc(D.rotulo)}</h2>${tablaCopa(R,C)}</div>`:''}`;
+  ${R.length?`<div class="tarjeta"><h2>Ranking de ${esc(D.rotulo)}</h2>${tablaCopa(R,C)}</div>`:''}
+
+  ${(()=>{ const anio=(D.esAnio?D.anio:sel.slice(0,4));
+    const A=puntosAcum(C,mesesCopa(C).filter(x=>x.slice(0,4)===anio));
+    const con=R.map(x=>({...x,pts:A.tot[x.k]||0})).filter(x=>x.pts>0)
+      .sort((a,b)=>b.pts-a.pts);
+    const hist=[];
+    Object.keys(C.canjes||{}).forEach(k=>(C.canjes[k]||[]).forEach(c=>hist.push({k,...c})));
+    hist.sort((a,b)=>String(b.ym).localeCompare(String(a.ym)));
+    if(!con.length&&!hist.length) return '';
+    const nom=k=>{ const o=mesesCopa(C).map(y=>opsMes(C,y)[k]).filter(Boolean).pop();
+      return o?nombreCopa(o,C):'Legajo '+k; };
+    return `<div class="tarjeta">
+      <h2>Descuentos de ${esc(anio)}</h2>
+      <p class="sub">Cuando alguien usa su descuento en el cambio de aceite, marcalo acá:
+        vuelve a cero y sigue compitiendo desde el mes siguiente.</p>
+      ${con.length?`<div class="scroll"><table><thead><tr><th>Vendedor</th>
+        <th class="num">Descuento</th><th></th></tr></thead><tbody>
+        ${con.map(x=>`<tr><td><strong>${esc(x.op.nombre)}</strong></td>
+          <td class="num"><strong class="copa-pts">${nfL(x.pts)}%</strong></td>
+          <td><button class="btn sec copa-mini" data-cpcanje="${esc(x.k)}"
+            data-cppct="${x.pts}">Usó el descuento</button></td></tr>`).join('')}
+      </tbody></table></div>`:`<p class="sub">Nadie tiene descuento acumulado.</p>`}
+      ${hist.length?`<p class="copa-pie">Ya usados: ${hist.map(h=>
+        `<strong>${esc(nom(h.k))}</strong> ${nfL(h.pct)}% en ${esc(nombreMes(h.ym))}`).join(' · ')}.</p>`:''}
+    </div>`;})()}`;
 }
 const copaTile=(v,u,t,d)=>`<div class="copa-tile${d?' fuerte':''}">
   <b>${v}${u?`<i>${u}</i>`:''}</b><small>${t}</small></div>`;
@@ -4912,11 +4942,15 @@ async function vistaCopa(){
   let tl=0; R.forEach(x=>tl+=x.r.litros);
   const py=D.esAnio?null:proyeccionCopa(tl,0,P);
   const elegido=R.find(x=>x.k===S.copaSel);
+  // puntos del período, para mostrarlos en el podio
+  const pts={}; D.meses.forEach(ym=>Object.entries(puntosMes(C,ym))
+    .forEach(([k,v])=>pts[k]=(pts[k]||0)+v.pts));
   const podio=[1,0,2].map(i=>{ const x=R[i]; if(!x) return '';
     return `<div class="copa-lugar l${i+1}"><div class="pu">${i+1}º</div>
       <div class="nm">${esc(x.op.nombre)}</div>
       <div class="va">${nfL(x.r.litros)}<i>L</i></div>
-      <div class="sb">${nf(x.r.unidades)} ${x.r.unidades===1?'envase':'envases'}</div></div>`;}).join('');
+      <div class="sb">${nf(x.r.unidades)} ${x.r.unidades===1?'envase':'envases'}</div>
+      ${pts[x.k]?`<div class="copa-ptschip">${nfL(pts[x.k])}% de descuento</div>`:''}</div>`;}).join('');
 
   return `<div class="envoltorio">
     ${selectorCopa(C,sel,'cpv-mes')}
@@ -4932,11 +4966,98 @@ async function vistaCopa(){
       <p class="copa-pie">Tocá tu nombre para ver el detalle de lo que vendiste.</p>
     </div>
     ${elegido?fichaCopa(elegido,C,D):''}
+    ${tablaPuntos(C,D)}
     ${D.esAnio?evolucionCopa(C,D):''}
   </div>`;
 }
 
 /* mes por mes: cómo viene cada uno a lo largo del año */
+/* --- descuento del mes: 25% al primero, 10% al segundo, 5% al tercero --- */
+const PUNTOS_COPA=[15,7,3];   // podio del mes
+const TOPE_COPA=100;          // al llegar a 100% deja de participar
+
+// recorre los meses en orden: el que llegó al tope ya no entra en el reparto,
+// y el que canjeó su descuento vuelve a cero y sigue compitiendo
+function puntosAcum(C,meses){
+  const tot={}, porMes={}, retirado={}, canjeado={};
+  (meses||[]).slice().sort().forEach(ym=>{
+    const R=rankingCopa(C,ym).filter(x=>x.r.litros>0&&!retirado[x.k]);
+    const out={};
+    let i=0;
+    while(i<R.length){
+      let j=i;   // empate exacto: mismos litros y mismas unidades
+      while(j+1<R.length&&R[j+1].r.litros===R[i].r.litros&&R[j+1].r.unidades===R[i].r.unidades) j++;
+      const n=j-i+1;
+      // empate: todos cobran lo del mejor puesto, no se reparte.
+      // si se repartiera, cuatro empatados en el tercer puesto cobrarían menos de 1% cada uno
+      const pts=PUNTOS_COPA[i]||0;
+      if(pts>0) for(let k=i;k<i+n;k++) out[R[k].k]={pts,pos:i+1,empate:n>1};
+      i=j+1;
+    }
+    Object.keys(out).forEach(k=>{
+      const falta=TOPE_COPA-(tot[k]||0);
+      out[k].pts=Math.min(out[k].pts,Math.max(0,falta));   // no pasa del tope
+      tot[k]=(tot[k]||0)+out[k].pts;
+      if(tot[k]>=TOPE_COPA) retirado[k]=ym;                // completó: se retira
+    });
+    // canjes de ese mes: usó el descuento y arranca de cero
+    Object.keys(C.canjes||{}).forEach(k=>{
+      (C.canjes[k]||[]).filter(c=>c.ym===ym).forEach(c=>{
+        canjeado[k]=(canjeado[k]||0)+(Number(c.pct)||tot[k]||0);
+        tot[k]=0; delete retirado[k];
+      });
+    });
+    porMes[ym]=out;
+  });
+  return {tot,porMes,retirado,canjeado,prom:true};
+}
+// el año hasta ese mes: hace falta para saber quién ya se retiró
+function puntosHasta(C,ym){
+  const anio=ym.slice(0,4);
+  return puntosAcum(C,mesesCopa(C).filter(x=>x.slice(0,4)===anio&&x<=ym));
+}
+const puntosMes=(C,ym)=>puntosHasta(C,ym).porMes[ym]||{};
+
+// tabla del descuento: por mes y el acumulado de cada uno
+function tablaPuntos(C,D){
+  const unMes=D.meses.length===1;
+  const A=unMes?puntosHasta(C,D.meses[0]):puntosAcum(C,D.meses);
+  const delMes=unMes?(A.porMes[D.meses[0]]||{}):null;
+  const filas=D.filas.map(x=>({...x,pts:A.tot[x.k]||0,ret:A.retirado[x.k]}))
+    .sort((a,b)=>b.pts-a.pts||b.r.litros-a.r.litros);
+  if(!filas.some(f=>f.pts)) return '';
+  const completos=filas.filter(f=>f.ret);
+  return `<div class="tarjeta">
+    <h2>Descuento${unMes?' del mes':' acumulado'}</h2>
+    <p class="sub">Cada mes: <strong>15%</strong> al primero, <strong>7%</strong> al segundo
+      y <strong>3%</strong> al tercero, de descuento para el cambio de aceite de tu auto.
+      Se suma mes a mes; al llegar al 100% lo usás y arrancás de nuevo.
+      <strong>Si empatan, cobran todos lo mismo</strong>, no se reparte.</p>
+    <div class="scroll"><table class="copa-tabla"><thead><tr><th>Vendedor</th>
+      ${unMes?'<th class="num">Puesto</th><th class="num">Del mes</th>'
+             :D.meses.map(ym=>`<th class="num">${esc(MESES_L[Number(ym.slice(5,7))-1].slice(0,3))}</th>`).join('')}
+      <th class="num">Acumulado</th></tr></thead><tbody>
+      ${filas.map(x=>`<tr${x.ret?' class="copa-listo"':''}>
+        <td><strong>${esc(x.op.nombre)}</strong>${x.ret?'<small class="copa-leg">completó, ya no participa</small>':''}</td>
+        ${unMes
+          ? `<td class="num">${(delMes[x.k]||{}).pos?`${delMes[x.k].pos}º${delMes[x.k].empate?' (empate)':''}`:'·'}</td>
+             <td class="num">${delMes[x.k]?nfL(delMes[x.k].pts)+'%':'·'}</td>`
+          : D.meses.map(ym=>{ const v=A.porMes[ym][x.k];
+              return `<td class="num${v&&v.pos===1?' copa-gano':''}">${v?nfL(v.pts)+'%':'·'}</td>`;}).join('')}
+        <td class="num"><strong class="copa-pts">${nfL(x.pts)}%</strong></td></tr>`).join('')}
+    </tbody></table></div>
+    ${completos.length?`<p class="copa-pie"><strong>${completos.map(c=>esc(c.op.nombre)).join(', ')}</strong>
+      ${completos.length===1?'llegó':'llegaron'} al 100% y ya no ${completos.length===1?'suma':'suman'} puntos:
+      el descuento ${completos.length===1?'es suyo':'es de ellos'} y los demás pelean los puestos entre ellos.</p>`:''}
+    ${Object.keys(A.canjeado||{}).length?`<p class="copa-pie">Ya usaron su descuento: ${
+      Object.entries(A.canjeado).map(([k,v])=>{
+        const f=filas.find(z=>z.k===k);
+        return `<strong>${esc(f?f.op.nombre:k)}</strong> ${nfL(v)}%`;}).join(' · ')}.</p>`:''}
+    <p class="copa-pie">Si dos o más quedan iguales en litros y en envases, cobran el
+      mismo descuento, el del mejor puesto que ocupan.</p>
+  </div>`;
+}
+
 function evolucionCopa(C,D){
   const ms=D.meses;
   if(ms.length<2) return '';
@@ -9558,6 +9679,15 @@ function conectar(){
     const C=await copa(); delete C.meses[ym]; S.copaSel=null; S.copaSelMes=null;
     if(await guardar('copa:elaion',C)){ S.copa=C; toast('Mes borrado'); await render(); }
   };
+  document.querySelectorAll('#app [data-cpcanje]').forEach(b=>b.onclick=async()=>{
+    const C=await copa(), k=b.dataset.cpcanje, pct=Number(b.dataset.cppct)||0;
+    const op=mesesCopa(C).map(y=>opsMes(C,y)[k]).filter(Boolean).pop();
+    const nom=op?nombreCopa(op,C):'legajo '+k;
+    const d=new Date(), ym=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    if(!confirm(`¿${nom} usó su ${nfL(pct)}% en el cambio de aceite?\nVuelve a cero y sigue compitiendo.`)) return;
+    C.canjes[k]=C.canjes[k]||[]; C.canjes[k].push({ym,pct});
+    if(await guardar('copa:elaion',C)){ S.copa=C; toast('Descuento usado'); await render(); }
+  });
   document.querySelectorAll('#app [data-cpfuera]').forEach(b=>b.onclick=async()=>{
     const C=await copa(); C.fuera[b.dataset.cpfuera]=true;
     if(await guardar('copa:elaion',C)){ S.copa=C; toast('Sacado del ranking'); await render(); }
