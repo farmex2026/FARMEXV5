@@ -216,6 +216,14 @@ label.archivo{display:block;width:100%;background:transparent;border:1px dashed 
 label.archivo strong{display:block;font-family:'Barlow Condensed',sans-serif;font-size:17px;letter-spacing:.07em;text-transform:uppercase}
 label.archivo small{display:block;font-size:12px;color:var(--tinta-suave);margin-top:2px}
 label.archivo input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+label.archivo{transition:border-color .12s,background .12s}
+label.archivo.encima{border-color:var(--cian);border-style:solid;background:rgba(34,227,245,.09)}
+label.archivo.encima strong{color:var(--cian)}
+label.archivo::after{content:"o arrastrá el archivo acá";display:block;font-size:11px;
+  color:var(--tinta-suave);margin-top:5px;opacity:.7}
+label.archivo.encima::after{content:"soltalo acá";color:var(--cian);opacity:1}
+label.archivo.chico::after{font-size:10.5px;margin-top:3px}
+@media(hover:none){label.archivo::after{display:none}}
 textarea{width:100%;font-family:'IBM Plex Mono',monospace;font-size:13px;border:1px solid var(--linea);
   border-radius:var(--r);padding:9px;background:#080D18;color:var(--tinta);resize:vertical}
 label.archivo.chico{padding:12px 13px;margin-top:9px}
@@ -1283,6 +1291,45 @@ document.addEventListener('click',async e=>{
     else { await Sync.bajar(); marcarSync('aldia'); await render(); }
   }catch(err){ marcarSync('error',((err&&err.message)||'')+' · tocá acá para reintentar'); }
 });
+/* --- arrastrar el archivo sobre cualquier caja de carga, sin buscarlo --- */
+(function soltarArchivos(){
+  const caja=e=>(e.target&&e.target.closest)?e.target.closest('label.archivo'):null;
+  let marcada=null;
+  const marcar=el=>{
+    if(marcada&&marcada!==el) marcada.classList.remove('encima');
+    if(el) el.classList.add('encima');
+    marcada=el;
+  };
+  const traeArchivos=dt=>dt&&[...(dt.types||[])].includes('Files');
+  document.addEventListener('dragover',e=>{
+    if(!traeArchivos(e.dataTransfer)) return;
+    e.preventDefault();                       // sin esto el navegador abre el archivo
+    const c=caja(e);
+    if(c&&!c.querySelector('input[type=file]')) return marcar(null);
+    if(c) e.dataTransfer.dropEffect='copy';
+    marcar(c);
+  });
+  document.addEventListener('dragleave',e=>{
+    if(marcada&&!e.relatedTarget) marcar(null);
+  });
+  document.addEventListener('dragend',()=>marcar(null));
+  document.addEventListener('drop',e=>{
+    if(!traeArchivos(e.dataTransfer)) return;
+    e.preventDefault();
+    const c=caja(e); marcar(null);
+    if(!c) return;
+    const inp=c.querySelector('input[type=file]');
+    const fs=[...((e.dataTransfer&&e.dataTransfer.files)||[])];
+    if(!inp||inp.disabled||!fs.length) return;
+    try{
+      const dt=new DataTransfer();
+      (inp.multiple?fs:fs.slice(0,1)).forEach(f=>dt.items.add(f));
+      inp.files=dt.files;
+      inp.dispatchEvent(new Event('change',{bubbles:true}));
+      if(!inp.multiple&&fs.length>1) toast('Tomé solo el primero: acá va un archivo por vez');
+    }catch(err){ toast('No se pudo soltar el archivo, probá con el botón'); }
+  });
+})();
 const ALM_TXT={
   visor:'Los datos se guardan y te siguen entre sesiones.',
   navegador:'Los datos se guardan en este navegador y en esta computadora. Para verlos en otro dispositivo, usá Sistema → Sincronización.',
@@ -3574,7 +3621,7 @@ async function provVenc(){
   return S.provV;
 }
 const guardarProvV=()=>guardar('tienda:proveedores',S.provV);
-const VERSION='8.1';
+const VERSION='8.2';
 const DIAS_GRACIA=5;    // lo vencido se sigue viendo estos días
 const DIAS_AVISO=30;    // se marca lo que vence dentro de este plazo
 async function vencimientos(){
