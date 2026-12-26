@@ -1291,6 +1291,28 @@ document.addEventListener('click',async e=>{
     else { await Sync.bajar(); marcarSync('aldia'); await render(); }
   }catch(err){ marcarSync('error',((err&&err.message)||'')+' · tocá acá para reintentar'); }
 });
+/* --- los campos de clave arrancan siempre vacíos ---
+   Chrome rellena igual aunque el campo diga autocomplete, y lo hace un rato después
+   de que la página cargó: por eso se limpia varias veces hasta que lo tocás. */
+(function clavesLimpias(){
+  const limpiar=()=>document.querySelectorAll('input[type=password]').forEach(i=>{
+    if(i.dataset.tocado) return;                 // si ya escribiste, no te lo borro
+    if(i.value) i.value='';
+  });
+  // el relleno del navegador no pasa por el teclado: así distingo lo que escribís vos
+  ['keydown','paste'].forEach(ev=>document.addEventListener(ev,e=>{
+    const i=e.target;
+    if(i&&i.type==='password') i.dataset.tocado='1';
+  },true));
+  const obs=new MutationObserver(()=>{ [0,60,250,700].forEach(t=>setTimeout(limpiar,t)); });
+  const arrancar=()=>{
+    if(!document.body) return setTimeout(arrancar,60);
+    obs.observe(document.body,{childList:true,subtree:true});
+    [0,60,250,700,1500].forEach(t=>setTimeout(limpiar,t));
+  };
+  arrancar();
+})();
+
 /* --- arrastrar el archivo sobre cualquier caja de carga, sin buscarlo --- */
 (function soltarArchivos(){
   const caja=e=>(e.target&&e.target.closest)?e.target.closest('label.archivo'):null;
@@ -3621,7 +3643,7 @@ async function provVenc(){
   return S.provV;
 }
 const guardarProvV=()=>guardar('tienda:proveedores',S.provV);
-const VERSION='8.2';
+const VERSION='8.3';
 const DIAS_GRACIA=5;    // lo vencido se sigue viendo estos días
 const DIAS_AVISO=30;    // se marca lo que vence dentro de este plazo
 async function vencimientos(){
@@ -3642,7 +3664,7 @@ async function vistaAdmTienda(){
   if(!S.admTOk) return `<div class="envoltorio"><div class="tarjeta" style="max-width:420px;margin:0 auto">
     <h2>Admin de Tienda</h2><p class="sub">Necesita clave.</p>
     <div class="campo"><label for="claveAdmT">Clave</label>
-      <input type="password" id="claveAdmT" autocomplete="off"></div>
+      <input type="password" id="claveAdmT" autocomplete="new-password" data-lpignore="true" data-form-type="other"></div>
     <button class="btn" id="abrirAdmT">Entrar</button></div></div>`;
 
   const V=await vencimientos();
@@ -5828,7 +5850,7 @@ function portada(){
     <div class="ic" style="color:var(--cian);text-shadow:0 0 18px var(--cian);font-size:38px">⬢</div>
     <h2 style="font-size:23px">${esc(S.cfg.estacion)}</h2>
     <p>Panel de ventas. Ingresá la clave para entrar.</p>
-    <input type="password" id="claveEntrada" inputmode="numeric" autocapitalize="off" autocomplete="off" spellcheck="false"
+    <input type="password" id="claveEntrada" inputmode="numeric" autocapitalize="off" autocomplete="new-password" data-lpignore="true" data-form-type="other" spellcheck="false"
       placeholder="Clave" style="text-align:center;font-family:'IBM Plex Mono',monospace;letter-spacing:.3em">
     <button class="btn" id="entrar">Entrar</button>
     <p class="ver-panel">versión ${VERSION}</p>
@@ -5840,7 +5862,7 @@ function candadoControl(){
     <div class="ic" style="color:var(--cian);text-shadow:0 0 16px var(--cian)">⬢</div>
     <h2>Control</h2>
     <p>Comisiones de los operarios. Ingresá la clave.</p>
-    <input type="password" id="claveCtrl" inputmode="numeric" autocapitalize="off" autocomplete="off"
+    <input type="password" id="claveCtrl" inputmode="numeric" autocapitalize="off" autocomplete="new-password" data-lpignore="true" data-form-type="other"
       spellcheck="false" placeholder="Clave" style="text-align:center;font-family:'IBM Plex Mono',monospace;letter-spacing:.3em">
     <button class="btn" id="abrirCtrl">Entrar</button>
   </div></div>`;
@@ -5850,7 +5872,7 @@ function candado(){
   return `<div class="envoltorio"><div class="candado">
     <div class="ic" style="color:var(--cian);text-shadow:0 0 16px var(--cian)">⬢</div><h2>Administración</h2>
     <p>Carga de datos, facturación y comprobantes.</p>
-    <input type="password" id="clave" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Clave" style="text-align:center;font-family:'IBM Plex Mono',monospace">
+    <input type="password" id="clave" autocapitalize="off" autocomplete="new-password" data-lpignore="true" data-form-type="other" spellcheck="false" placeholder="Clave" style="text-align:center;font-family:'IBM Plex Mono',monospace">
     <button class="btn" id="abrir">Entrar</button>
     <p style="font-size:11.5px;margin-top:13px;color:var(--tinta-suave)">Es una traba liviana: evita entradas por curiosidad, no reemplaza una cuenta con permisos.</p>
   </div></div>`;
